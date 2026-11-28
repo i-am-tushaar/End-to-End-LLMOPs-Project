@@ -1,143 +1,130 @@
-# End-to-End LLMOps Project
+# End to End LLMOps Project
 
-An end-to-end Retrieval-Augmented Generation (RAG) application with evaluation, observability, containerization, and automated deployment to AWS ECS Fargate.
+An end to end **Retrieval Augmented Generation (RAG) application** with evaluation, observability, testing, Docker packaging and CI/CD to AWS using GitHub Actions and Jenkins.
 
 [![Python](https://img.shields.io/badge/Python-3.12-blue)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/API-FastAPI-009688)](https://fastapi.tiangolo.com/)
+[![LangChain](https://img.shields.io/badge/RAG-LangChain-1C3C3C)](https://www.langchain.com/)
 [![Docker](https://img.shields.io/badge/Container-Docker-2496ED)](https://www.docker.com/)
-[![AWS](https://img.shields.io/badge/Cloud-AWS%20ECS%20Fargate-orange)](https://aws.amazon.com/fargate/)
+[![AWS](https://img.shields.io/badge/Cloud-AWS-orange)](https://aws.amazon.com/)
+[![Jenkins](https://img.shields.io/badge/CI%2FCD-Jenkins-D24939)](https://www.jenkins.io/)
+[![GitHub Actions](https://img.shields.io/badge/CI%2FCD-GitHub%20Actions-2088FF)](https://github.com/features/actions)
+
+> **Status note:** The Windows Jenkins to AWS EKS deployment was demonstrated successfully (build #12). The EKS cluster and its ECR repository were then **deleted** to avoid charges, so recreate them before repeating that deployment. The ECS workflow is a historical implementation, so check your AWS account before assuming its resources still exist.
 
 ## Table of Contents
 
-- [Overview](#overview)
-- [Why I Built This Project](#why-i-built-this-project)
-- [Architecture](#architecture)
-- [Key Features](#key-features)
-- [Technology Stack](#technology-stack)
-- [RAG Workflow](#rag-workflow)
-- [Evaluation Results](#evaluation-results)
-- [Observability and Monitoring](#observability-and-monitoring)
-- [Project Structure](#project-structure)
-- [Run Locally](#run-locally)
-- [Run with Docker](#run-with-docker)
-- [AWS Deployment](#aws-deployment)
-- [CI/CD Pipeline](#cicd-pipeline)
-- [Security](#security)
-- [Cost Considerations](#cost-considerations)
-- [Current Status and Known Issue](#current-status-and-known-issue)
-- [Future Improvements](#future-improvements)
-- [What I Learned](#what-i-learned)
-- [Interview Explanation](#interview-explanation)
-- [Documentation](#documentation)
+- [End to End LLMOps Project](#end-to-end-llmops-project)
+  - [Table of Contents](#table-of-contents)
+  - [1. Overview](#1-overview)
+  - [2. Architecture](#2-architecture)
+    - [The application](#the-application)
+    - [Delivery](#delivery)
+  - [3. How the RAG App Works](#3-how-the-rag-app-works)
+  - [4. Evaluation and Testing](#4-evaluation-and-testing)
+  - [5. Observability](#5-observability)
+  - [6. Technology Stack](#6-technology-stack)
+  - [7. CI/CD and Jenkins Pipelines](#7-cicd-and-jenkins-pipelines)
+  - [8. EKS Deployment Demonstration](#8-eks-deployment-demonstration)
+  - [9. Project Structure](#9-project-structure)
+  - [10. Run the Project](#10-run-the-project)
+  - [11. Secrets and Security](#11-secrets-and-security)
+  - [12. Cost and Cleanup](#12-cost-and-cleanup)
+  - [13. Current Status and Known Issues](#13-current-status-and-known-issues)
+  - [14. Future Improvements](#14-future-improvements)
+  - [15. What This Project Demonstrates](#15-what-this-project-demonstrates)
+  - [16. Documentation](#16-documentation)
 
-## Overview
+---
 
-This project demonstrates how to build and operate a production-oriented, multi-document RAG application. Users can upload documents, have their content indexed, and ask questions grounded in the retrieved document context.
+## 1. Overview
 
-The project covers more than the RAG chain. It includes automated evaluation, testing, tracing, Docker packaging, AWS infrastructure, and a GitHub Actions deployment pipeline.
+Users upload documents, the content is extracted and indexed, and they ask questions answered from those documents. A normal LLM answers from its general training. A RAG app first **retrieves** the relevant parts of the user's documents and gives them to the LLM as context, so answers stay grounded.
 
-## Why I Built This Project
+A working RAG prototype is only one part of an operational LLM app. This project also answers these questions:
 
-A RAG prototype can answer questions, but a deployable application also needs ways to test answer quality, observe runtime behavior, manage secrets, package the application, and release changes reliably.
+1. Is the retrieved context relevant, and is the answer supported by it?
+2. Does the app stay in scope, avoid leaking private data and avoid harmful output?
+3. How long does a request take and what does it cost?
+4. Do tests run automatically on every change?
+5. Can the app be packaged, deployed and cleaned up reliably, with credentials stored safely?
 
-I built this project to bring those pieces together in one end-to-end LLMOps workflow.
+## 2. Architecture
 
-## Architecture
-
-```mermaid
-flowchart TD
-    A[User] --> B[FastAPI Application]
-    B --> C[Document Ingestion]
-    C --> D[Text Processing and Chunking]
-    D --> E[Embeddings]
-    E --> F[FAISS Vector Store]
-    B --> G[Question Processing]
-    G --> H[Retriever]
-    H --> F
-    H --> I[Retrieved Context]
-    I --> J[Groq LLM]
-    J --> K[Grounded Answer]
-    K --> A
-
-    B --> L[LangSmith Tracing]
-    M[DeepEval Evaluation] --> B
-    N[Pytest] --> B
-```
-
-### AWS deployment architecture
+### The application
 
 ```mermaid
 flowchart TD
-    A[Developer pushes to GitHub] --> B[GitHub Actions]
-    B --> C[CI: install dependencies and run tests]
-    C --> D[Build Docker image]
-    D --> E[Push image to Amazon ECR]
-    E --> F[Register ECS task definition]
-    F --> G[Deploy to Amazon ECS]
-    G --> H[AWS Fargate runs the container]
-    H --> I[Users access FastAPI application]
-    H --> J[Amazon CloudWatch Logs]
-    K[AWS Secrets Manager] --> H
+    U[User] --> API[FastAPI Application]
+    API --> UP[Document Upload]
+    UP --> EXT[Text Extraction]
+    EXT --> CH[Cleaning and Chunking]
+    CH --> EMB[Embedding Model]
+    EMB --> VS[(FAISS Vector Store)]
+
+    U --> Q[User Question]
+    Q --> RET[Retriever]
+    VS --> RET
+    RET --> PROMPT[Prompt with Retrieved Context]
+    PROMPT --> LLM[LLM Provider]
+    LLM --> ANS[Grounded Answer]
+    ANS --> U
+
+    API -. traces .-> LS[LangSmith]
+    EVAL[DeepEval] -. evaluates .-> API
+    TEST[Pytest] -. tests .-> API
 ```
 
-## Key Features
+### Delivery
 
-- Multi-document upload and ingestion.
-- Document parsing, text processing, chunking, and indexing.
-- Semantic retrieval using embeddings and FAISS.
-- Retrieval-Augmented Generation using LangChain and a Groq-hosted LLM.
-- Retrieval optimization experiments, including MMR and cross-encoder reranking.
-- RAG quality and safety evaluation using DeepEval.
-- Tracing and monitoring using LangSmith.
-- API testing with Pytest.
-- Docker-based application packaging.
-- AWS infrastructure provisioning using CloudFormation.
-- Container image storage in Amazon ECR.
-- Container deployment using Amazon ECS with AWS Fargate.
-- GitHub Actions CI/CD with GitHub OIDC authentication.
-- Runtime configuration and secret injection using AWS Secrets Manager.
-- Application logs in Amazon CloudWatch.
+```mermaid
+flowchart LR
+    DEV[Developer pushes to GitHub] --> GA[GitHub Actions]
+    DEV --> JW[Windows Jenkins]
+    DEV --> JD[Docker Jenkins]
 
-## Technology Stack
+    GA --> ECR[Amazon ECR]
+    JW --> ECR
+    JD --> ECR
 
-| Area | Technologies |
+    ECR --> ECS[Amazon ECS on Fargate]
+    ECR --> EKS[Amazon EKS]
+    ECS --> APP[Running Application]
+    EKS --> APP
+```
+
+These are **alternative** workflows. You do not need to run all of them.
+
+## 3. How the RAG App Works
+
+**Ingestion:**
+
+1. The user uploads one or more documents.
+2. The text is extracted, cleaned and split into chunks.
+3. An embedding model turns each chunk into a vector.
+4. The vectors are stored in a FAISS index.
+
+**Question answering:**
+
+1. The user asks a question, which is also embedded.
+2. The retriever finds the most relevant chunks.
+3. The chunks and the question are combined into a prompt.
+4. The LLM writes the answer and the app returns it.
+
+**Retrieval optimization.** Answer quality depends on retrieval quality, so the project tests several techniques:
+
+| Technique | What it does |
 |---|---|
-| Language | Python |
-| API | FastAPI, Uvicorn |
-| RAG framework | LangChain |
-| LLM | Groq, `openai/gpt-oss-20b` |
-| Embeddings | Hugging Face, `sentence-transformers/all-MiniLM-L6-v2` |
-| Vector store | FAISS |
-| Evaluation | DeepEval |
-| Observability | LangSmith |
-| Testing | Pytest |
-| Containerization | Docker |
-| CI/CD | GitHub Actions |
-| Cloud | AWS |
-| Container registry | Amazon ECR |
-| Container orchestration | Amazon ECS |
-| Compute | AWS Fargate |
-| Infrastructure as Code | AWS CloudFormation |
-| Secrets | AWS Secrets Manager |
-| Logging | Amazon CloudWatch |
+| Semantic search | Finds chunks by embedding similarity |
+| MMR | Balances relevance with variety, to avoid repeated results |
+| Cross encoder reranking | Re scores candidates to improve their order |
+| Embedding model comparison | Tests how different models change retrieval metrics |
 
-## RAG Workflow
+A test with `BAAI/bge-base-en-v1.5` recorded **0.98 contextual recall** and **0.85 contextual precision**.
 
-1. The user uploads one or more documents through the application.
-2. The ingestion pipeline extracts and processes document text.
-3. The text is split into chunks.
-4. An embedding model converts chunks into vectors.
-5. The vectors are stored in a FAISS index.
-6. The user submits a question.
-7. The retriever searches for relevant document chunks.
-8. The retrieved context is passed to the LLM with the question.
-9. The application returns an answer based on the available context.
+## 4. Evaluation and Testing
 
-## Evaluation Results
-
-The project includes separate evaluations for retrieval, generation, the complete RAG pipeline, and application behavior.
-
-### Recorded evaluation results
+DeepEval measures quality with separate golden datasets for retrieval, faithfulness, correctness, PII leakage, scope adherence and toxicity. A latency evaluation measures time to first token (TTFT) and P95 and P99 latency.
 
 | Component | Metric | Recorded result |
 |---|---|---:|
@@ -151,84 +138,125 @@ The project includes separate evaluations for retrieval, generation, the complet
 | Application | Correctness | 95% |
 | Application | Completeness | 76% |
 | Application | Style | 84% |
-| Safety evaluation | Scope adherence | 0.96 |
-| Safety evaluation | PII leakage score | 0.96 |
-| Safety evaluation | Toxicity evaluation | 100% passed |
+| Safety | Scope Adherence | 0.96 |
+| Safety | PII Leakage score | 0.96 |
+| Safety | Toxicity | 100% passed |
 
-A retriever optimization experiment using `BAAI/bge-base-en-v1.5` recorded 0.98 contextual recall and 0.85 contextual precision.
+These are recorded project results. Scores depend on the dataset, the judge model and the metric definition, so they are not universal guarantees.
 
-These are recorded project evaluation results, not a guarantee of performance on every dataset or user query. Metric interpretation depends on the metric's scoring definition.
-
-### Automated tests
-
-Latest recorded test run:
-
-```text
-166 passed
-0 failed
-10 warnings
-```
-
-Run the tests with:
+**Automated tests:** The recorded run passed **166 tests with 0 failures**, and Jenkins build #12 also reported `166 passed in 2.73s`.
 
 ```bash
 uv run pytest tests/ -v
 ```
 
-The warnings were recorded as deprecation warnings from dependencies.
+## 5. Observability
 
-## Observability and Monitoring
+LangSmith traces each RAG run, so you can see which steps ran, how retrieval behaved and where time or cost went. The dashboard `Customer_Doubt_Solver_RAG_Project` tracks P95 latency and average cost. Experimental alerts were set at average cost of $7 or more and latency of 7 seconds or more. Tune these before real production use.
 
-LangSmith is used to trace and inspect RAG pipeline execution.
+## 6. Technology Stack
 
-The project dashboard is named:
+| Area | Technologies |
+|---|---|
+| App | Python, FastAPI, Uvicorn |
+| RAG | LangChain, FAISS |
+| LLMs | Groq and Google Gemini integrations (examples: `openai/gpt-oss-20b`, `gemini-2.0-flash`) |
+| Embeddings | Hugging Face and Google Generative AI (example: `sentence-transformers/all-MiniLM-L6-v2`) |
+| Quality | DeepEval, Pytest, LangSmith |
+| Packaging | Docker, Docker Compose |
+| CI/CD | GitHub Actions, Jenkins |
+| AWS | ECR, ECS with Fargate, EKS, CloudFormation, `eksctl` |
+| AWS identity | IAM roles, GitHub OIDC, IAM Roles Anywhere |
+| Secrets and logs | Environment variables, Kubernetes Secrets, AWS Secrets Manager, CloudWatch |
 
-`Customer_Doubt_Solver_RAG_Project`
+The active LLM and model depend on your environment configuration and credentials.
 
-The dashboard was configured to inspect:
-- P95 latency.
-- Average cost.
+## 7. CI/CD and Jenkins Pipelines
 
-Experimental alert thresholds were configured for:
-- Average cost greater than or equal to $7.
-- Latency greater than or equal to 7 seconds.
+**CI** checks out the code, installs dependencies and runs tests. **CD** builds an image, publishes it to a registry and deploys it. Every pipeline below runs the same tests first.
 
-These thresholds were used during project testing and should be reviewed before production use.
+| Pipeline | Jenkins runs on | What it does | Target |
+|---|---|---|---|
+| `jenkins/windows-ci/` | Windows | Runs tests | None |
+| `jenkins/windows-cicd-ecr/` | Windows | Tests, builds the image, pushes it to ECR | Amazon ECR |
+| `jenkins/windows-cicd-eks/` | Windows | Tests, builds, pushes, deploys and verifies | Amazon EKS |
+| `jenkins/docker-cicd-ecs/` | Docker container | Runs Jenkins in Docker and delivers to ECS | Amazon ECS (Fargate) |
+| GitHub Actions | GitHub runner | CI tests and the ECS deployment workflow | Amazon ECS (Fargate) |
 
-## Project Structure
+The Windows pipelines build on each other: `windows-ci`, then `windows-cicd-ecr`, then `windows-cicd-eks`. Pushing an image to ECR does **not** run the app, because ECR only stores images.
 
-The following is the intended high-level structure. Adjust file and folder names if your current repository differs.
+**Windows EKS pipeline stages:** Checkout, Verify Tools, Run Tests, AWS Authentication, Docker Build, Image Validation, ECR Authentication, Push to ECR, Configure EKS, Verify Kubernetes Connection, Deploy to EKS, Verify Deployment.
+
+**Key design points:**
+
+1. **AWS login without stored keys.** Jenkins runs outside AWS, so it uses **IAM Roles Anywhere**: a client certificate and the AWS signing helper return temporary credentials for the role `JenkinsEKSDeploymentRole` (CLI profile `jenkins-eks`).
+2. **The SYSTEM account.** The Jenkins service runs as `LocalSystem`, which has its own profile, PATH and permissions. AWS config, certificates and Docker config must be available to it, and commands must be tested as that account.
+3. **Docker login to ECR.** The normal Windows credential helper failed under that account. The working pipeline creates a temporary Docker config for ECR, uses it for the push and deletes it afterward.
+4. **Two permission layers.** AWS IAM access and Kubernetes access are separate, so the Jenkins role also needs an EKS access entry limited to the `llmops` namespace.
+5. **Docker based Jenkins.** The Docker socket gives that container wide control of the host, so use it only on a trusted machine.
+
+**GitHub Actions** CI runs checkout, Python and `uv` setup, dependency install and Pytest. The ECS deployment workflow logs in with **GitHub OIDC** (no long lived keys), builds and pushes the image, registers the ECS task definition, deploys the service and waits for it to stabilize. Keep GitHub Actions and Jenkins independent so one push does not trigger duplicate deployments.
+
+Details and a pipeline chooser: [`jenkins/README.md`](jenkins/README.md)
+
+## 8. EKS Deployment Demonstration
+
+The Windows Jenkins to EKS pipeline ran successfully end to end.
+
+| Setting | Value |
+|---|---|
+| Region | `eu-north-1` |
+| Jenkins job | `LLMOps-Windows-EKS-CICD` |
+| ECR repository | `end-to-end-llmops` |
+| EKS cluster and nodegroup | `llmops-eks-cluster`, `llmops-worker-nodes` |
+| Namespace | `llmops` |
+| Resources | ConfigMap `llmops-config`, Secret `llmops-secrets`, Deployment `llmops-app`, Service `llmops-service` |
+| Ports | Container `8080`, Service `80` (ClusterIP, internal only) |
+
+**Result:**
+
+```text
+Build #12: SUCCESS    Tests: 166 passed in 2.73s    Image tag: build-12
+Pod: Running, READY 1/1, RESTARTS 0    Rollout: successful
+```
+
+Because the Service is internal, the health check used a local port forward:
+
+```cmd
+kubectl port-forward service/llmops-service 8082:80 -n llmops
+curl http://localhost:8082/health
+```
+
+The response was `{"status":"ok"}`. The pipeline deliberately does not apply the placeholder `k8s/secret.yaml`, so it can never overwrite the real Secret, which was created separately.
+
+**Cleanup:** After the test, `eksctl delete cluster --name llmops-eks-cluster --region eu-north-1 --wait` removed the cluster and the ECR repository was deleted. Later checks in `eu-north-1` found no matching EC2 instances, EBS volumes, NAT Gateways, load balancers, Elastic IPs or CloudWatch log groups. These checks covered specific resources in one region, so they do not prove zero charges account wide.
+
+## 9. Project Structure
 
 ```text
 End-to-End-LLMOPs-Project/
-│
-├── .github/
-│   └── workflows/
-│       ├── ci.yml
-│       └── deploy.yml
-│
-├── config/
+├── .github/workflows/        ci.yml, deploy.yml
+├── config/                   exception, logger, model, prompts, src, utils
 ├── data/
-├── evaluation/
+├── evaluation/               adapters, component, judges, datasets
 ├── infra/
-│   ├── cloudformation.yml
-│   ├── task-definition.json
-│   └── AWS_DEPLOYMENT_DOCUMENTATION.md
-│
+│   ├── eks/cluster.yaml      EKS cluster config for eksctl
+│   ├── ecs/                  ECS deployment files and guide
+│   └── cloudformation.yml
+├── jenkins/
+│   ├── README.md             pipeline chooser
+│   ├── windows-ci/
+│   ├── windows-cicd-ecr/
+│   ├── windows-cicd-eks/     Jenkinsfile and EKS guide
+│   └── docker-cicd-ecs/      Dockerfile.jenkins, compose file, plugins.txt, Jenkinsfile
+├── k8s/                      namespace, configmap, secret (template), deployment, service
 ├── multi_doc_chat/
 ├── notebook/
 ├── static/
 ├── templates/
-├── tests/
-│   ├── api/
-│   ├── integration/
-│   ├── regression/
-│   └── unit/
-│
+├── tests/                    api, integration, regression, unit
 ├── .dockerignore
 ├── .env.example
-├── .gitignore
-├── config.yaml
 ├── Dockerfile
 ├── main.py
 ├── pyproject.toml
@@ -236,214 +264,126 @@ End-to-End-LLMOPs-Project/
 └── README.md
 ```
 
-## Run Locally
+This is an overview, so check the repository for current file names. The Kubernetes Secret manifest is a template and must never hold real credentials.
 
-### Prerequisites
+## 10. Run the Project
 
-- Python 3.12 (or the version configured by the project).
-- Git.
-- `uv` package manager.
-- Valid provider API credentials.
+**Prerequisites:** Git, Python 3.12, the `uv` package manager, provider API credentials, and optionally Docker Desktop.
 
-### 1. Clone the repository
+**Run locally:**
 
 ```bash
 git clone https://github.com/i-am-tushaar/End-to-End-LLMOPs-Project.git
 cd End-to-End-LLMOPs-Project
-```
-
-### 2. Create and configure environment variables
-
-Create a local `.env` file using `.env.example` as a reference.
-
-Example variable names:
-
-```env
-GROQ_API_KEY=your_groq_api_key
-LANGCHAIN_API_KEY=your_langsmith_api_key
-LANGCHAIN_TRACING_V2=true
-LANGCHAIN_PROJECT=Customer_Doubt_Solver_RAG_Project
-```
-
-Use your own valid credentials. Never commit `.env` or expose API keys in source control, logs, screenshots, or documentation.
-
-### 3. Install dependencies
-
-```bash
 uv sync --locked
-```
-
-### 4. Start the application
-
-```bash
 uv run uvicorn main:app --host 0.0.0.0 --port 8080 --reload
 ```
 
-Open the API documentation:
+Before starting, create a `.env` file from `.env.example`. Use only the variables your configuration needs:
 
-```text
-http://localhost:8080/docs
+```env
+GROQ_API_KEY=your_groq_api_key
+GOOGLE_API_KEY=your_google_api_key
+LANGCHAIN_API_KEY=your_langsmith_api_key
+LANGCHAIN_TRACING_V2=true
+LANGCHAIN_PROJECT=Customer_Doubt_Solver_RAG_Project
+LLM_PROVIDER=google
 ```
 
-## Run with Docker
+Open `http://localhost:8080/docs`, and run the tests with `uv run pytest tests/ -v`.
 
-### 1. Build the image
+**Run with Docker:**
 
 ```bash
 docker build -t llmops-rag-app .
+docker run -d --name llmops-rag-container -p 8080:8080 --env-file .env llmops-rag-app
 ```
 
-### 2. Run the container
+Useful commands: `docker ps`, `docker logs llmops-rag-container`, `docker stop llmops-rag-container`. The app image and `Dockerfile.jenkins` serve different purposes: one packages the app, the other packages Jenkins. Never put API keys in the Dockerfile or image layers.
 
-Pass credentials through environment variables or a secure environment file. Do not bake secrets into the Docker image.
+## 11. Secrets and Security
 
-```bash
-docker run -d \
-  --name llmops-rag-container \
-  -p 8080:8080 \
-  --env-file .env \
-  llmops-rag-app
-```
-
-Open:
-
-```text
-http://localhost:8080/docs
-```
-
-## AWS Deployment
-
-The application is configured for deployment to AWS using Amazon ECR, Amazon ECS, and AWS Fargate.
-
-### AWS resources
-
-| Resource | Purpose |
+| Where | How secrets are handled |
 |---|---|
-| Amazon ECR | Stores the Docker image |
-| Amazon ECS | Manages the application service and task |
-| AWS Fargate | Runs the container without managing EC2 servers |
-| VPC and public subnet | Provide network connectivity |
-| Security group | Controls inbound application traffic |
-| IAM roles | Grant services the permissions they need |
-| AWS Secrets Manager | Stores application credentials |
-| Amazon CloudWatch | Collects container logs |
-| AWS CloudFormation | Creates infrastructure from a template |
+| Local | A `.env` file, ignored by Git |
+| GitHub Actions | GitHub OIDC with a restricted IAM role instead of long lived AWS keys |
+| Windows Jenkins | IAM Roles Anywhere certificate, with the profile and certificate readable by the SYSTEM account |
+| Kubernetes | Kubernetes Secrets. Values are only base64 encoded, not encrypted, so restrict access with RBAC |
+| ECS | AWS Secrets Manager |
 
-### Recorded deployment configuration
+**Rules:**
 
-| Setting | Value |
+1. Never commit `.env`, API keys, passwords, private keys or certificate private material.
+2. Keep `.env.example` to variable names and placeholders only.
+3. Use least privilege IAM and Kubernetes permissions.
+4. Protect the Jenkins private key with Windows permissions, and keep the Root CA private key away from Jenkins.
+5. Do not print credentials in logs, and do not bake secrets into images.
+6. Restrict the EKS API to trusted networks.
+7. Rotate any credential that may have been exposed.
+
+## 12. Cost and Cleanup
+
+Cloud resources cost money while they exist, even with no traffic: the EKS control plane, EC2 nodes and EBS volumes, NAT Gateways, load balancers, public IPv4 addresses, ECR storage, Fargate tasks, CloudWatch logs, Secrets Manager secrets and data transfer.
+
+**Before deleting anything:**
+
+1. Confirm the AWS account and region.
+2. Check that nothing else depends on the resources.
+3. Delete in dependency order, then verify they are gone.
+4. Review Billing and Cost Explorer, including other regions.
+
+Deleting an ECS service, EKS cluster or ECR repository cannot be undone, so keep your source code and deployment configuration first.
+
+## 13. Current Status and Known Issues
+
+| Area | Status |
 |---|---|
-| AWS Region | `eu-north-1` |
-| ECR repository | `llmopsrepolive` |
-| ECS cluster | `llmops-live-cluster` |
-| ECS service | `llmops-service` |
-| ECS task family | `llmops-task` |
-| Container name | `llmops-container` |
-| Container port | `8080` |
-| Fargate CPU | `1024` (1 vCPU) |
-| Fargate memory | `4096` MiB (4 GB) |
-| CloudWatch log group | `/ecs/llmopstdlive` |
+| RAG app, evaluation, LangSmith, tests | Working. 166 tests passed |
+| Windows Jenkins CI and ECR pipelines | Documented |
+| Windows Jenkins to EKS | Demonstrated in build #12. Cluster and ECR repository then deleted |
+| Docker based Jenkins for ECS | Own folder and documentation |
+| ECS Fargate with GitHub Actions | Documented and recorded as deployed earlier. Resources may no longer exist |
 
-The public IP assigned to a running task can change when the task is replaced. Find the current address in the ECS task's networking details.
+**Known issue:** The earlier ECS record shows Groq returning `401 Invalid API Key` during chat. The EKS health check does **not** verify LLM answers. Before treating any deployment as fully working, check the configured secret, the task definition or Kubernetes Secret, and make a real LLM request.
 
-Application endpoints:
+## 14. Future Improvements
 
-```text
-http://PUBLIC_IP:8080/
-http://PUBLIC_IP:8080/docs
-```
+1. Fix and re verify the Groq authentication issue in the ECS deployment.
+2. Add user authentication and HTTPS with a domain and TLS certificate.
+3. Add persistent document storage so the FAISS index survives restarts.
+4. Expand evaluation datasets and regression tests, and add load testing.
+5. Add rollback strategies, central alerts and better cost monitoring.
+6. Recreate cloud resources only when needed for another demonstration.
 
-Replace `PUBLIC_IP` with the current public IPv4 address of the running task. Restrict inbound access to trusted IP addresses where possible.
+## 15. What This Project Demonstrates
 
-For the full infrastructure setup, deployment steps, troubleshooting, and cleanup instructions, see:
+| Area | Skills shown |
+|---|---|
+| RAG engineering | Multi document ingestion, chunking, embeddings, FAISS, MMR, reranking, embedding experiments |
+| Evaluation | Golden datasets, DeepEval metrics for retrieval, answers and safety, regression tests |
+| LLMOps | LangSmith tracing, latency and cost monitoring, TTFT and percentile latency |
+| DevOps | Docker, GitHub Actions, four Jenkins pipelines, Jenkins in Docker |
+| AWS | ECR, ECS Fargate, EKS and Kubernetes, GitHub OIDC, IAM Roles Anywhere |
+| Operations | Secret handling, deployment verification, troubleshooting and safe cleanup |
 
-[`infra/AWS_DEPLOYMENT_DOCUMENTATION.md`](infra/AWS_DEPLOYMENT_DOCUMENTATION.md)
+**Short interview explanation:**
 
-## CI/CD Pipeline
+> I built an end to end LLMOps project around a multi document RAG app. Documents are parsed, chunked, embedded and stored in FAISS, and a retriever supplies context to an LLM through LangChain. I improved retrieval with MMR, reranking and embedding experiments, and measured quality and safety with DeepEval, Pytest and LangSmith.
+>
+> I containerized the app with Docker and built CI/CD with GitHub Actions and four Jenkins pipelines. A Windows Jenkins to EKS deployment succeeded in build #12: 166 tests passed, the rollout completed and the health endpoint returned ok. Jenkins used IAM Roles Anywhere for temporary AWS credentials. I then deleted the cluster and ECR repository to avoid charges.
 
-GitHub Actions automates testing and deployment.
+## 16. Documentation
 
-### CI workflow
+| Documentation | What it covers |
+|---|---|
+| [`jenkins/README.md`](jenkins/README.md) | Overview and comparison of all Jenkins pipelines |
+| [`jenkins/windows-ci/`](jenkins/windows-ci/) | Native Windows Jenkins CI |
+| [`jenkins/windows-cicd-ecr/`](jenkins/windows-cicd-ecr/) | Windows Jenkins image build and ECR publishing |
+| [`jenkins/windows-cicd-eks/JENKINS_WINDOWS_EKS_CICD_GUIDE.md`](jenkins/windows-cicd-eks/JENKINS_WINDOWS_EKS_CICD_GUIDE.md) | Full Jenkins to EKS implementation, verification, troubleshooting and cleanup |
+| [`jenkins/docker-cicd-ecs/`](jenkins/docker-cicd-ecs/) | Docker based Jenkins for ECS Fargate |
+| [`infra/`](infra/) | AWS infrastructure configuration |
+| [`k8s/`](k8s/) | Kubernetes manifests used by the EKS deployment |
 
-The CI workflow runs on configured pushes and pull requests. It checks out the repository, sets up Python and `uv`, installs dependencies, and runs the test suite.
+**Repository:** https://github.com/i-am-tushaar/End-to-End-LLMOPs-Project
 
-### Deployment workflow
-
-The deployment workflow runs after the CI workflow succeeds on the configured branch. Its main steps are:
-
-1. Authenticate to AWS using GitHub OIDC.
-2. Build the Docker image.
-3. Authenticate to Amazon ECR.
-4. Tag and push the image to ECR.
-5. Register the updated ECS task definition.
-6. Deploy the new task definition to the ECS service.
-7. Wait for the ECS service deployment to stabilize.
-
-The GitHub Actions role uses IAM permissions and an OIDC trust policy. This avoids storing long-lived AWS access keys in GitHub.
-
-## Security
-
-- Keep `.env` out of Git.
-- Commit `.env.example` with variable names and placeholder values only.
-- Store production credentials in AWS Secrets Manager.
-- Inject secrets into ECS tasks at runtime.
-- Use IAM roles with least-privilege permissions.
-- Use GitHub OIDC rather than long-lived AWS access keys for CI/CD.
-- Restrict security group ingress to required ports and trusted source IPs.
-- Never print API keys or access tokens in workflow logs.
-- Rotate credentials if they are exposed or suspected to be compromised.
-
-## Cost Considerations
-
-AWS resources can incur charges while they exist or are running. In particular, a running Fargate task, public IPv4 address, ECR storage, CloudWatch logs, Secrets Manager secrets, and data transfer may contribute to cost.
-
-To pause the application's Fargate compute, set the ECS service desired task count to `0`. This does not delete the other resources or guarantee that all AWS charges stop.
-
-Review AWS Billing and Cost Explorer regularly. Follow the cleanup steps in the deployment documentation when you no longer need the deployment.
-
-## Current Status and Known Issue
-
-The recorded GitHub Actions deployment completed successfully, and the deployed FastAPI application was reachable through its Swagger documentation endpoint.
-
-A runtime issue was also observed: Groq returned `401 Invalid API Key` when the application attempted to generate a chat answer. Document upload and indexing were working, but successful LLM inference was not confirmed at that time.
-
-Before treating the application as fully operational, verify the Groq credential stored in AWS Secrets Manager, confirm that the ECS task definition references the correct secret, and force a new ECS deployment after updating the secret. Never share the API key itself.
-
-## Future Improvements
-
-- Resolve and verify the Groq authentication issue in the deployed environment.
-- Add authentication and authorization for application users.
-- Add HTTPS using a domain and TLS certificate.
-- Add more robust document storage and lifecycle management.
-- Add load testing and performance benchmarks.
-- Review and tune resource sizing and AWS costs.
-- Expand evaluation datasets and regression tests.
-- Add deployment rollback and operational alerting.
-
-## What I Learned
-
-Through this project, I worked across the lifecycle of an LLM application:
-
-- Building a multi-document RAG pipeline.
-- Improving retrieval and evaluating generated answers.
-- Writing automated tests and regression checks.
-- Tracing application execution and monitoring latency and cost.
-- Packaging an application with Docker.
-- Provisioning AWS infrastructure with CloudFormation.
-- Deploying containers to ECS Fargate.
-- Securing GitHub Actions deployment with OIDC and IAM.
-- Managing runtime secrets with AWS Secrets Manager.
-- Collecting application logs with CloudWatch.
-
-## Interview Explanation
-
-"I built an end-to-end LLMOps project around a multi-document RAG application. Users can upload documents, which are processed, embedded, and stored in FAISS. When a user asks a question, the retriever finds relevant chunks and passes the context to a Groq-hosted LLM through LangChain.
-
-I added DeepEval to measure retrieval quality, faithfulness, answer relevancy, and safety-related behavior. I used LangSmith for tracing and monitoring, and Pytest for automated testing.
-
-For deployment, I containerized the application with Docker and provisioned AWS infrastructure using CloudFormation. GitHub Actions runs tests, authenticates to AWS using OIDC, pushes the Docker image to ECR, and deploys it to ECS Fargate. Secrets are stored in AWS Secrets Manager and application logs are sent to CloudWatch."
-
-## Documentation
-
-- [Project repository](https://github.com/i-am-tushaar/End-to-End-LLMOPs-Project)
-- [AWS deployment documentation](infra/AWS_DEPLOYMENT_DOCUMENTATION.md)
+*This README describes implemented work and recorded demonstrations. Cloud resources can change after cleanup, so check the repository files, your AWS account, region and billing before running a deployment.*

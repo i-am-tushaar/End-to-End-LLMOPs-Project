@@ -1,4 +1,58 @@
+# =============================================================================
+# Module: config.yaml
+#
+# Purpose:
+#   Stores the application's model, retriever, and LLM configuration in one
+#   central YAML file. The configuration loader reads this file, and the
+#   ModelLoader uses the selected provider and model settings to initialize
+#   embedding and language models.
+#
+# Responsibilities:
+#   1. Define the available embedding providers and their model names.
+#   2. Configure retriever search behavior and retrieval parameters.
+#   3. Define the available LLM providers and generation parameters.
+#   4. Provide default provider configurations that can be selected through
+#      environment variables.
+#
+# Main Sections:
+#   embedding_model:
+#       Contains embedding provider settings and model names.
+#
+#   retriever:
+#       Controls the number of retrieved documents and the search strategy.
+#
+#   llm:
+#       Contains LLM provider settings, model names, temperature, and
+#       maximum output token limits.
+#
+# Dependencies / Consumers:
+#   - config_loader.py: Reads this YAML file into a Python dictionary.
+#   - model_loader.py: Uses provider and model settings to initialize
+#     embedding models and chat models.
+#   - RAG/retrieval components: Use retriever settings when configuring
+#     document retrieval.
+#
+# Pipeline Position:
+#   config.yaml -> config_loader.py -> model_loader.py / retriever setup
+#   -> embedding model, LLM, and retriever configuration.
+#
+# Important Notes:
+#   - The default embedding provider is Hugging Face.
+#   - Google embeddings can be selected with EMBEDDING_PROVIDER=google.
+#   - The configured LLM provider is Groq; Google can be selected with
+#     LLM_PROVIDER=google.
+#   - Provider selection through environment variables depends on the
+#     behavior implemented in model_loader.py.
+#   - Keep YAML indentation consistent. YAML uses indentation to represent
+#     nested mappings.
+#   - Values such as top_k, fetch_k, lambda_mult, temperature, and
+#     max_output_tokens affect retrieval or generation behavior.
+# =============================================================================
+
+
+# -----------------------------------------------------------------------------
 # Embedding model configuration
+# -----------------------------------------------------------------------------
 embedding_model:
   huggingface:
     provider: "huggingface"
@@ -9,14 +63,20 @@ embedding_model:
     provider: "google"
     model_name: "models/gemini-embedding-001"
 
+
+# -----------------------------------------------------------------------------
 # Retriever configuration
+# -----------------------------------------------------------------------------
 retriever:
   top_k: 10
   search_type: "mmr"  # similarity | mmr | similarity_score_threshold
   fetch_k: 20
   lambda_mult: 0.5
 
+
+# -----------------------------------------------------------------------------
 # LLM configuration
+# -----------------------------------------------------------------------------
 llm:
   groq:
     provider: "groq"
@@ -30,3 +90,64 @@ llm:
     model_name: "gemini-2.0-flash"
     temperature: 0
     max_output_tokens: 2048
+
+
+# =============================================================================
+# CONFIGURATION WORKFLOW
+# =============================================================================
+#
+# NUMBERED WORKFLOW:
+#
+# 1. The application needs configuration values for embeddings, retrieval,
+#    and the language model.
+#
+# 2. config_loader.py locates config.yaml and reads it using a YAML parser.
+#
+# 3. The YAML content is converted into a Python dictionary.
+#
+# 4. model_loader.py reads the embedding_model and llm sections and selects
+#    the provider according to its configuration and environment overrides.
+#
+# 5. The selected embedding provider and model_name are used to initialize
+#    the embedding model.
+#
+# 6. The selected LLM provider and its model_name, temperature, and
+#    max_output_tokens are used to initialize the chat model.
+#
+# 7. The retriever setup reads top_k, search_type, fetch_k, and lambda_mult
+#    to configure document retrieval.
+#
+# 8. The configured embedding model, retriever, and LLM are used by the
+#    application's RAG pipeline.
+#
+# ASCII FLOWCHART:
+#
+#                 Application Starts
+#                        |
+#                        v
+#                  config.yaml
+#                        |
+#                        v
+#                 config_loader.py
+#                        |
+#                        v
+#              Python Configuration Dict
+#                        |
+#           +------------+-------------+
+#           |            |             |
+#           v            v             v
+#      embedding_model retriever       llm
+#           |            |             |
+#           v            v             v
+#      Provider and   Search type   Provider and
+#      model name     top_k, etc.   generation settings
+#           |            |             |
+#           v            v             v
+#      Embeddings     Retriever        LLM
+#           |            |             |
+#           +------------+-------------+
+#                        |
+#                        v
+#                    RAG Pipeline
+#
+# =============================================================================

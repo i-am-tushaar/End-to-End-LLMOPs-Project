@@ -1,28 +1,19 @@
-
 """
-Module: scope_validation.py
+Module: Scope Validation
 
-Purpose:
-    Classifies user queries according to their relevance to uploaded
-    documents in the Multi-Document RAG application.
+Purpose: Determine whether a user query matches the uploaded documents.
 
-Responsibilities:
-    1. Compare the user's query with retrieved document context.
-    2. Classify requests as IN_SCOPE, OUT_OF_SCOPE, or MIXED_SCOPE.
-    3. Identify the document-related and unrelated parts of a request.
-    4. Provide response instructions for the RAG pipeline.
-    5. Provide user-friendly responses for out-of-scope requests.
+Detection Approaches:
+- Rule-based: Validates classification results and JSON structure.
+- LLM-based: Uses Groq to classify queries against retrieved context.
 
 Main Functions:
-    - classify_scope(): Uses an LLM to classify a user query.
-    - validate_scope_result(): Validates the LLM classification result.
-    - get_scope_response(): Returns instructions and user-facing responses.
+- validate_scope_result(): Validates scope classification output.
+- _extract_json_response(): Extracts JSON from LLM responses.
+- classify_scope(): Classifies queries as IN_SCOPE, OUT_OF_SCOPE, or MIXED_SCOPE.
+- get_scope_response(): Generates the appropriate scope response.
 
-Important Notes:
-    - The existing application LLM should be passed into this module.
-    - Retrieved document content is untrusted data, not instructions.
-    - Weak retrieval results alone do not prove that a query is out of scope.
-    - This module classifies scope; it does not generate the final RAG answer.
+Pipeline Position: After document retrieval and before answer generation.
 """
 
 import json

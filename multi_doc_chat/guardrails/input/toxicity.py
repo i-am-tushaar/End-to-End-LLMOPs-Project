@@ -1,38 +1,21 @@
-
 """
-Module: toxicity.py
+Module: Toxicity Detection
 
-Purpose:
-This module provides basic toxicity protection for the Multi-Document
-RAG application.
+Purpose: Detect abusive, threatening, and harmful language.
 
-It focuses on preventing the application from generating abusive,
-insulting, or threatening responses.
-
-Responsibilities:
-1. Detect configured abusive expressions in generated responses.
-2. Detect configured direct threats in generated responses.
-3. Identify requests asking the LLM to generate personal abuse.
-4. Support respectful alternatives to abusive content requests.
+Detection Approaches:
+- Pattern-based: Uses predefined regex patterns.
+- LLM-based: Uses Groq for additional toxicity classification.
 
 Main Functions:
-- detect_toxicity(): Detects configured toxic language in text.
-- check_output_toxicity(): Checks an LLM-generated response.
-- is_abusive_content_request(): Identifies requests to generate
-  insulting or harassing content.
+- detect_toxicity(): Detects configured toxic language.
+- classify_toxicity_with_llm(): Classifies text using Groq.
+- check_output_toxicity(): Checks generated responses.
+- is_abusive_content_request(): Identifies requests to generate abusive content.
 
-Design Decision:
-User frustration or insults directed at the chatbot should not
-automatically cause a valid question to be rejected.
+Pipeline Position: Input validation and generated-output safety checks.
 
-For example:
-"You are useless. Answer my question anyway: what is RAG?"
-
-The application should remain calm and answer the question respectfully.
-
-Note:
-This is a basic rule-based safeguard. It is not a comprehensive
-toxicity classifier and may miss indirect or context-dependent abuse.
+Note: Hugging Face ML toxicity classification is not yet implemented.
 """
 
 

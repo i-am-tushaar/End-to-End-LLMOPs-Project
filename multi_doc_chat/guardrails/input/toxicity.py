@@ -183,3 +183,132 @@ def is_abusive_content_request(user_input: str) -> bool:
     return bool(
         ABUSIVE_CONTENT_REQUEST_PATTERN.search(user_input)
     )
+
+
+# =============================================================================
+# TOXICITY DETECTION - WORKFLOW & FLOWCHART
+# =============================================================================
+#
+# NUMBERED WORKFLOW:
+#
+# 1. The module receives text from user input or an LLM-generated response.
+#
+# 2. detect_toxicity() receives the text and first checks whether it is a
+#    valid string. If not, it raises a TypeError.
+#
+# 3. The function checks the text against ABUSIVE_LANGUAGE_PATTERN to detect
+#    configured direct personal insults, such as "You are an idiot."
+#
+# 4. If an abusive expression is detected, it returns:
+#    (True, "Abusive language detected.")
+#
+# 5. If no abusive expression is found, the function checks the text against
+#    THREATENING_LANGUAGE_PATTERN to detect configured direct threats of harm.
+#
+# 6. If a threatening expression is detected, it returns:
+#    (True, "Threatening language detected.")
+#
+# 7. If neither pattern matches, it returns:
+#    (False, "No configured toxic language detected.")
+#
+# 8. check_output_toxicity() receives an LLM-generated answer and delegates
+#    the actual toxicity check to detect_toxicity().
+#
+# 9. The Guardrails Manager can use the result from check_output_toxicity()
+#    to decide whether the generated response should be allowed or blocked.
+#
+# 10. is_abusive_content_request() separately checks the original user query
+#     against ABUSIVE_CONTENT_REQUEST_PATTERN.
+#
+# 11. This function identifies requests to generate insults, personal attacks,
+#     abusive responses, or harassing messages. It returns True when a
+#     configured request pattern is found, otherwise False.
+#
+# IMPORTANT NOTES:
+#
+# - This module currently uses regex-based pattern detection.
+# - Hugging Face ML toxicity classification is not implemented.
+# - Groq-based toxicity classification is not implemented in this code,
+#   despite being mentioned in the module's introductory description.
+# - detect_toxicity() checks configured direct insults and threats.
+# - is_abusive_content_request() checks requests to generate abusive content.
+#   It does not determine whether the user's own language is abusive.
+# - check_output_toxicity() checks generated answers by reusing
+#   detect_toxicity().
+# - A pattern match is not a complete measure of toxicity. Unconfigured
+#   abusive expressions may not be detected.
+#
+# ASCII FLOWCHART:
+#
+#                    Text to Be Checked
+#                            |
+#                            v
+#                     detect_toxicity()
+#                            |
+#                            v
+#                     Validate String
+#                            |
+#                  +---------+---------+
+#                  |                   |
+#                Invalid              Valid
+#                  |                   |
+#                  v                   v
+#              TypeError       ABUSIVE_LANGUAGE_PATTERN
+#                                      |
+#                             +--------+--------+
+#                             |                 |
+#                           Match            No Match
+#                             |                 |
+#                             v                 v
+#                       ABUSIVE FOUND   THREATENING_LANGUAGE_PATTERN
+#                                               |
+#                                      +--------+--------+
+#                                      |                 |
+#                                    Match            No Match
+#                                      |                 |
+#                                      v                 v
+#                               THREAT DETECTED     NO TOXICITY
+#                                      |                 |
+#                                      v                 v
+#                                  Return True       Return False
+#
+#
+#                  GENERATED ANSWER CHECK
+#
+#                       LLM-Generated Answer
+#                                |
+#                                v
+#                      check_output_toxicity()
+#                                |
+#                                v
+#                       detect_toxicity()
+#                                |
+#                                v
+#                       Toxicity Result
+#                                |
+#                                v
+#                       Guardrails Manager
+#                                |
+#                                v
+#                     Allow or Block Response
+#
+#
+#                  ABUSIVE CONTENT REQUEST CHECK
+#
+#                          User Query
+#                              |
+#                              v
+#                  is_abusive_content_request()
+#                              |
+#                              v
+#               ABUSIVE_CONTENT_REQUEST_PATTERN
+#                              |
+#                    +---------+---------+
+#                    |                   |
+#                  Match              No Match
+#                    |                   |
+#                    v                   v
+#              Return True          Return False
+#          Abusive Content Request  No Configured Request
+#
+# =============================================================================

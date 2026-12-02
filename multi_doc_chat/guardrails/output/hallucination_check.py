@@ -309,3 +309,92 @@ Confidence must be a number between 0 and 1.
             ),
             "confidence": 0.0,
         }
+
+
+# =============================================================================
+# HALLUCINATION CHECK - WORKFLOW & FLOWCHART
+# =============================================================================
+#
+# NUMBERED WORKFLOW:
+#
+# 1. check_hallucination() receives the generated answer, retrieved context,
+#    and the existing LLM instance.
+#
+# 2. It validates the answer and LLM. An invalid answer or missing LLM
+#    raises an error.
+#
+# 3. _extract_context_text() converts retrieved documents or text into
+#    a single readable context string.
+#
+# 4. If the generated answer is empty, the result is EVALUATION_ERROR.
+#    If context is empty, the answer is marked UNSUPPORTED.
+#
+# 5. The existing LLM evaluates the answer by comparing its factual claims
+#    against the retrieved context.
+#
+# 6. The evaluator identifies supported and unsupported claims and assigns
+#    one status: SUPPORTED, UNSUPPORTED, or PARTIALLY_SUPPORTED.
+#
+# 7. _extract_json_response() extracts the JSON result, including JSON
+#    returned inside Markdown code fences or additional text.
+#
+# 8. validate_hallucination_result() checks the status, claim lists,
+#    explanation, and confidence value.
+#
+# 9. If evaluation or response validation fails, the function returns
+#    EVALUATION_ERROR with the error explanation.
+#
+# 10. Otherwise, it returns the validated evaluation, including claims,
+#     explanation, and confidence score.
+#
+# ASCII FLOWCHART:
+#
+#              Generated Answer + Retrieved Context
+#                              |
+#                              v
+#                     check_hallucination()
+#                              |
+#                              v
+#                     Input Validation
+#                              |
+#                    +---------+---------+
+#                    |                   |
+#                  Invalid              Valid
+#                    |                   |
+#                    v                   v
+#                  ERROR          Extract Context
+#                                        |
+#                              +---------+---------+
+#                              |                   |
+#                            Empty               Available
+#                              |                   |
+#                              v                   v
+#                        UNSUPPORTED        Existing LLM
+#                                                |
+#                                                v
+#                                      Evidence-Based Evaluation
+#                                                |
+#                                                v
+#                                         Extract JSON
+#                                                |
+#                                                v
+#                                      Validate Evaluation
+#                                                |
+#                                      +---------+---------+
+#                                      |                   |
+#                                   Invalid              Valid
+#                                      |                   |
+#                                      v                   v
+#                              EVALUATION_ERROR      Final Evaluation
+#                                                          |
+#                              +---------------------------+ 
+#                              |             |             |
+#                           SUPPORTED    PARTIALLY     UNSUPPORTED
+#                                        SUPPORTED
+#
+# IMPORTANT NOTES:
+#
+# - The module uses the existing LLM instance; it does not initialize another.
+# - Hallucination evaluation estimates evidence support, not absolute truth.
+#
+# =============================================================================

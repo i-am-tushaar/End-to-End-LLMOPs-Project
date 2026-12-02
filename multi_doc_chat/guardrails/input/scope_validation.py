@@ -338,3 +338,147 @@ def get_scope_response(scope_result: Dict[str, Any]) -> Dict[str, str]:
         "instruction": instruction,
         "response": response,
     }
+
+
+# =============================================================================
+# SCOPE VALIDATION - WORKFLOW & FLOWCHART
+# =============================================================================
+#
+# NUMBERED WORKFLOW:
+#
+# 1. After document retrieval, the RAG pipeline passes the original user query,
+#    retrieved document context, and existing LLM instance to classify_scope().
+#
+# 2. classify_scope() validates the input arguments:
+#    - user_query must be a non-empty string.
+#    - retrieved_context must be a string.
+#    - llm must provide a callable invoke() method.
+#
+# 3. The function builds a classification prompt containing the user query
+#    and retrieved document context.
+#
+# 4. The prompt instructs the LLM to treat retrieved documents as untrusted
+#    data and classify the user's request, not follow document instructions.
+#
+# 5. The LLM compares the user's request with the retrieved context and
+#    returns one of three categories:
+#    - IN_SCOPE: The request relates to the uploaded documents.
+#    - OUT_OF_SCOPE: The request is unrelated to the uploaded documents.
+#    - MIXED_SCOPE: The request contains both related and unrelated parts.
+#
+# 6. The LLM response is passed to _extract_json_response().
+#
+# 7. _extract_json_response() extracts JSON from the response. It supports
+#    normal JSON and JSON enclosed in Markdown code fences.
+#
+# 8. If direct JSON parsing fails, the function attempts to extract a JSON
+#    object from additional surrounding text.
+#
+# 9. If valid JSON cannot be extracted or the result is not a dictionary,
+#    the function raises an error.
+#
+# 10. The extracted dictionary is passed to validate_scope_result().
+#
+# 11. validate_scope_result() checks that all required fields are present:
+#     category, in_scope_parts, out_of_scope_parts, reason, and confidence.
+#
+# 12. It validates the category, list types, string values, non-empty reason,
+#     and confidence range between 0 and 1.
+#
+# 13. It also checks classification consistency:
+#     - IN_SCOPE cannot contain out-of-scope parts.
+#     - OUT_OF_SCOPE cannot contain in-scope parts.
+#     - MIXED_SCOPE must contain both types of request parts.
+#
+# 14. If validation succeeds, classify_scope() returns the normalized
+#     classification dictionary.
+#
+# 15. The RAG pipeline can pass this result to get_scope_response().
+#
+# 16. get_scope_response() validates the classification result again and
+#     generates an internal instruction for the answer-generation stage.
+#
+# 17. For IN_SCOPE, the LLM is instructed to answer using uploaded documents
+#     and explain any information limitations.
+#
+# 18. For OUT_OF_SCOPE, the LLM is instructed not to answer unrelated
+#     questions. A predefined user-facing response is also returned.
+#
+# 19. For MIXED_SCOPE, the LLM is instructed to answer only the
+#     document-related parts and explain the unrelated parts.
+#
+# 20. The final dictionary contains the category, internal instruction,
+#     and user-facing response.
+#
+# IMPORTANT NOTES:
+#
+# - Scope classification is performed by the LLM, not by keyword rules.
+# - Rule-based validation checks the structure and consistency of the
+#   LLM-generated classification result.
+# - The three supported categories are IN_SCOPE, OUT_OF_SCOPE, and MIXED_SCOPE.
+# - Confidence must be a numeric value between 0 and 1.
+# - Retrieved document content is treated as untrusted data.
+# - If retrieval may have missed relevant information, the classification
+#   prompt instructs the LLM to prefer IN_SCOPE with lower confidence.
+# - This module does not retrieve documents or generate the final RAG answer.
+# - It provides classification results and instructions to the RAG pipeline.
+#
+# ASCII FLOWCHART:
+#
+#                    User Query + Retrieved Context
+#                                |
+#                                v
+#                         classify_scope()
+#                                |
+#                                v
+#                         Validate Inputs
+#                                |
+#                                v
+#                       Build Classification Prompt
+#                                |
+#                                v
+#                           LLM (Groq)
+#                                |
+#                                v
+#                     _extract_json_response()
+#                                |
+#                       +--------+--------+
+#                       |                 |
+#                   Invalid JSON       Valid JSON
+#                       |                 |
+#                       v                 v
+#                    ERROR       validate_scope_result()
+#                                         |
+#                                         v
+#                                Validate Required Fields
+#                                and Classification Values
+#                                         |
+#                                +--------+--------+
+#                                |                 |
+#                             Invalid             Valid
+#                                |                 |
+#                                v                 v
+#                              ERROR        Validated Scope Result
+#                                                  |
+#                                                  v
+#                                       get_scope_response()
+#                                                  |
+#                              +------------------+------------------+
+#                              |                  |                  |
+#                           IN_SCOPE          OUT_OF_SCOPE        MIXED_SCOPE
+#                              |                  |                  |
+#                              v                  v                  v
+#                         Answer using      Return predefined   Answer only the
+#                         document context   scope response      in-scope parts
+#                              |                  |                  |
+#                              v                  v                  v
+#                         Explain context   Do not answer       Explain unrelated
+#                         limitations        unrelated query     parts separately
+#                              |                  |                  |
+#                              +------------------+------------------+
+#                                                 |
+#                                                 v
+#                                      Return Scope Instructions
+#                                         and Response
+#
+# =============================================================================

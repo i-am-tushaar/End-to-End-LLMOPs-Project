@@ -334,3 +334,83 @@ def filter_documents_pii(
         "total_documents": len(documents),
         "total_pii_detected": total_pii_detected,
     }
+
+
+# =============================================================================
+# PII FILTERING - WORKFLOW & FLOWCHART
+# =============================================================================
+#
+# NUMBERED WORKFLOW:
+#
+# 1. filter_documents_pii() receives the retrieved documents and processes
+#    each document by calling filter_document_pii().
+#
+# 2. filter_document_pii() accepts either a string or a LangChain Document
+#    and extracts its text content.
+#
+# 3. redact_pii() calls detect_pii() to identify sensitive information.
+#
+# 4. Rule-based regex patterns detect emails, phone numbers, Aadhaar,
+#    PAN, and credit card numbers.
+#
+# 5. If use_ner=True, optional spaCy NER detects personal names and locations.
+#
+# 6. Overlapping detections are removed, with regex detections given priority
+#    over NER detections.
+#
+# 7. Detected PII is replaced with category-based placeholders such as
+#    [EMAIL], [PHONE], and [PERSON].
+#
+# 8. For LangChain Documents, the filtered text is stored in a copied
+#    document, preserving the original document and its metadata.
+#
+# 9. filter_documents_pii() collects all filtered documents and returns
+#    individual detection details and the total PII count.
+#
+# 10. The calling RAG pipeline should pass the filtered documents to the
+#     LLM instead of exposing the original sensitive information.
+#
+# ASCII FLOWCHART:
+#
+#                  Retrieved Documents
+#                          |
+#                          v
+#                 filter_documents_pii()
+#                          |
+#                          v
+#                 filter_document_pii()
+#                          |
+#                          v
+#                    redact_pii()
+#                          |
+#                          v
+#                     detect_pii()
+#                          |
+#                 +--------+--------+
+#                 |                 |
+#             Regex Check       Optional spaCy
+#                 |                 |
+#                 +--------+--------+
+#                          |
+#                          v
+#                Remove Overlapping Results
+#                          |
+#                          v
+#                    Redact PII
+#                          |
+#                          v
+#                 Replace with Placeholders
+#                          |
+#                          v
+#                 Return Filtered Documents
+#                          |
+#                          v
+#                  Pass to LLM Pipeline
+#
+# IMPORTANT NOTES:
+#
+# - Regex detection works without spaCy.
+# - spaCy NER is optional and requires en_core_web_sm.
+# - Presidio integration is not implemented.
+#
+# =============================================================================

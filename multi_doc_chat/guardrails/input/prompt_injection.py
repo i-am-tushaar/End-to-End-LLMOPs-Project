@@ -197,3 +197,156 @@ def check_retrieved_content(document_content: str) -> Tuple[bool, str]:
         return False, "Jailbreak attempt detected in retrieved content."
 
     return True, "No rule-based attack patterns detected."
+
+
+# =============================================================================
+# PROMPT INJECTION & JAILBREAK DETECTION - WORKFLOW & FLOWCHART
+# =============================================================================
+#
+# NUMBERED WORKFLOW:
+#
+# 1. The module receives text from either user input or retrieved documents.
+#
+# 2. detect_prompt_injection() checks the text against predefined regular
+#    expression patterns in INJECTION_PATTERNS.
+#
+# 3. detect_jailbreak() checks the text against predefined jailbreak patterns
+#    in JAILBREAK_PATTERNS.
+#
+# 4. Both rule-based functions perform case-insensitive pattern matching.
+#    If the input is not a string, they return False.
+#
+# 5. check_prompt_security() coordinates the security checks. It first
+#    verifies that the input is a non-empty string.
+#
+# 6. If the input is invalid, it returns INVALID_INPUT and stops further checks.
+#
+# 7. If a rule-based injection or jailbreak pattern is detected, the
+#    corresponding category is assigned and the detection source is recorded
+#    as "rules".
+#
+# 8. If the rule-based checks pass and use_ml=True, the function calls
+#    classify_prompt_with_ml().
+#
+# 9. classify_prompt_with_ml() uses the cached Hugging Face DeBERTa model
+#    protectai/deberta-v3-base-prompt-injection-v2 to classify the text.
+#    An injection is detected when the label contains "INJECTION" and
+#    confidence is at least 0.80.
+#
+# 10. If the ML classifier detects an attack, the category becomes
+#     PROMPT_INJECTION and "huggingface" is added to detected_by.
+#
+# 11. If the ML check raises an exception, the function returns CHECK_ERROR
+#     and marks the security check as failed.
+#
+# 12. If previous checks pass and an LLM instance is supplied,
+#     classify_prompt_security_with_llm() sends the text to Groq for
+#     classification as SAFE, PROMPT_INJECTION, or JAILBREAK.
+#
+# 13. The Groq response is normalized into one of the three categories.
+#     If an attack is detected, the category and detection source are updated.
+#
+# 14. If the Groq check raises an exception, the function returns CHECK_ERROR
+#     and marks the security check as failed.
+#
+# 15. check_prompt_security() returns the final result containing:
+#     passed, category, reason, and detected_by.
+#
+# 16. check_prompt_safety() provides a simpler interface by returning
+#     only the pass/fail status and reason.
+#
+# 17. check_retrieved_content() checks retrieved document text using
+#     rule-based injection and jailbreak patterns. It does not run ML
+#     or Groq classification.
+#
+# 18. classify_prompt_with_llm() provides a backward-compatible wrapper
+#     that returns True when the Groq classifier detects an attack.
+#
+# IMPORTANT NOTES:
+#
+# - Rule-based checks run before optional ML and Groq checks.
+# - ML runs only when use_ml=True and rule-based checks find no attack.
+# - Groq runs only when an LLM is supplied and earlier checks find no attack.
+# - ML and Groq errors result in CHECK_ERROR, which fails the security check.
+# - The Hugging Face classifier is cached using lru_cache(maxsize=1).
+# - Retrieved-document checking is rule-based only.
+# - This module detects configured patterns and classifier decisions.
+#   It does not guarantee detection of every possible attack.
+#
+# ASCII FLOWCHART:
+#
+#                    User Input / Retrieved Text
+#                              |
+#                              v
+#                    check_prompt_security()
+#                              |
+#                              v
+#                       Input Validation
+#                              |
+#                    +---------+---------+
+#                    |                   |
+#                 Invalid               Valid
+#                    |                   |
+#                    v                   v
+#              INVALID_INPUT       Rule-Based Checks
+#                                      |
+#                          +-----------+-----------+
+#                          |                       |
+#                   Injection/Jailbreak          No Attack
+#                          |                       |
+#                          v                       v
+#                        BLOCK                 use_ml=True?
+#                                                  |
+#                                      +-----------+-----------+
+#                                      |                       |
+#                                     No                      Yes
+#                                      |                       |
+#                                      |                       v
+#                                      |              Hugging Face DeBERTa
+#                                      |                       |
+#                                      |              +--------+--------+
+#                                      |              |                 |
+#                                      |           Attack             Safe
+#                                      |              |                 |
+#                                      |              v                 v
+#                                      |            BLOCK           Groq Available?
+#                                      |                                |
+#                                      |                     +----------+----------+
+#                                      |                     |                     |
+#                                      |                    No                    Yes
+#                                      |                     |                     |
+#                                      |                     |                     v
+#                                      |                     |              Groq Classification
+#                                      |                     |                     |
+#                                      |                     |            +--------+--------+
+#                                      |                     |            |        |       |
+#                                      |                     |       Injection Jailbreak Safe
+#                                      |                     |            |        |       |
+#                                      |                     |            +----+---+       |
+#                                      |                     |                 |           |
+#                                      |                     v                 v           v
+#                                      |                   ALLOW              BLOCK       ALLOW
+#                                      |
+#                         Any ML or Groq Exception
+#                                      |
+#                                      v
+#                                  CHECK_ERROR
+#
+# RETRIEVED DOCUMENT CHECK:
+#
+#                  Retrieved Document Text
+#                              |
+#                              v
+#                    check_retrieved_content()
+#                              |
+#                              v
+#                       Rule-Based Checks
+#                              |
+#                    +---------+---------+
+#                    |                   |
+#                 Attack              No Attack
+#                    |                   |
+#                    v                   v
+#                  BLOCK                ALLOW
+#
+# =============================================================================

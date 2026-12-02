@@ -343,4 +343,110 @@ class GuardrailsManager:
         }
 
     
-        
+
+# =============================================================================
+# GUARDRAILS MANAGER - WORKFLOW & FLOWCHART
+# =============================================================================
+#
+# NUMBERED WORKFLOW:
+#
+# 1. GuardrailsManager initializes with existing LLM and embedding instances
+#    and configuration options for ML, NER, and similarity threshold.
+#
+# 2. check_input() runs before retrieval. It validates the input, checks
+#    prompt injection and jailbreak attempts, and checks abusive requests
+#    and toxic language. Failed inputs are rejected.
+#
+# 3. check_retrieved_context() runs after retrieval. First,
+#    check_documents_safety() examines every retrieved document for
+#    malicious instructions using rule-based, ML, and optional LLM checks.
+#
+# 4. If unsafe documents are detected, the intermediate stage stops.
+#    Otherwise, only safe documents proceed to the next checks.
+#
+# 5. If an LLM is available, classify_scope() checks whether the query
+#    is IN_SCOPE, OUT_OF_SCOPE, or MIXED_SCOPE. OUT_OF_SCOPE queries
+#    are rejected with a scope response.
+#
+# 6. check_context_quality() checks document availability and quality
+#    using basic validation and the configured optional similarity and
+#    LLM checks. Failed context is rejected.
+#
+# 7. filter_documents_pii() detects and redacts PII from the safe documents.
+#    The filtered documents are returned for answer generation.
+#
+# 8. After generation, check_output() calls check_hallucination() to
+#    compare the generated answer against the retrieved evidence.
+#
+# 9. If hallucination evaluation returns EVALUATION_ERROR, output processing
+#    stops. Otherwise, check_output_toxicity() checks the generated answer.
+#
+# 10. If toxicity is detected, the answer is rejected. Otherwise,
+#     apply_output_safety() checks sensitive extraction requests and
+#     redacts supported PII from the answer.
+#
+# 11. The manager returns the final safe answer along with the relevant
+#     validation results from each stage.
+#
+# ASCII FLOWCHART:
+#
+#                    USER QUERY
+#                        |
+#                        v
+#                    check_input()
+#                        |
+#                 +------+------+
+#                 |             |
+#               Failed        Passed
+#                 |             |
+#                 v             v
+#               REJECT     Document Retrieval
+#                               |
+#                               v
+#                    check_retrieved_context()
+#                               |
+#                               v
+#                      Document Safety
+#                               |
+#                    +----------+----------+
+#                    |                     |
+#                  Unsafe                 Safe
+#                    |                     |
+#                    v                     v
+#                  REJECT             Scope Check
+#                                          |
+#                                          v
+#                                   Context Validation
+#                                          |
+#                                          v
+#                                     PII Filtering
+#                                          |
+#                                          v
+#                                  Safe Context to LLM
+#                                          |
+#                                          v
+#                                    Answer Generation
+#                                          |
+#                                          v
+#                                     check_output()
+#                                          |
+#                                          v
+#                                  Hallucination Check
+#                                          |
+#                                          v
+#                                    Toxicity Check
+#                                          |
+#                                          v
+#                                   Output Safety
+#                                          |
+#                                          v
+#                                   Final Response
+#
+# IMPORTANT NOTES:
+#
+# - The manager coordinates existing modules; it does not load new models.
+# - Input, intermediate, and output checks run at separate pipeline stages.
+# - The manager returns failure details when a configured check blocks
+#   further processing.
+#
+# =============================================================================

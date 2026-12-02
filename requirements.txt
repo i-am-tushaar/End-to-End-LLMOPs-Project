@@ -21,6 +21,7 @@ docx2txt==0.9
 sentence-transformers
 transformers==5.17.0
 tokenizers==0.23.1
+spacy>=3.8.0
 
 # Vector Database
 faiss-cpu

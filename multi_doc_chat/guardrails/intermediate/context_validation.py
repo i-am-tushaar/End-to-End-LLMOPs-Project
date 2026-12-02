@@ -213,3 +213,85 @@ def check_context_quality(
     )
 
     return result
+
+
+# =============================================================================
+# CONTEXT VALIDATION - WORKFLOW & FLOWCHART
+# =============================================================================
+#
+# NUMBERED WORKFLOW:
+#
+# 1. check_context_quality() receives the user query, retrieved documents,
+#    and optional embedding model and LLM.
+#
+# 2. validate_context() checks whether documents are available and contain
+#    the minimum required content.
+#
+# 3. If basic validation fails, the process stops and returns a failure.
+#
+# 4. If embeddings are provided, calculate_context_relevance() compares the
+#    query and documents using cosine similarity.
+#
+# 5. The highest similarity score is compared with the configured threshold.
+#
+# 6. If an LLM is provided, evaluate_context_with_llm() asks it to check
+#    whether the context is relevant and sufficient.
+#
+# 7. The LLM response is parsed as JSON and its boolean values are validated.
+#
+# 8. The final result fails if either the similarity check or LLM check fails.
+#    Otherwise, the context passes the configured checks.
+#
+# 9. The calling RAG pipeline should use the result to decide whether to
+#    proceed with answer generation.
+#
+# ASCII FLOWCHART:
+#
+#                 Retrieved Documents + User Query
+#                              |
+#                              v
+#                    check_context_quality()
+#                              |
+#                              v
+#                      Basic Validation
+#                              |
+#                   +----------+----------+
+#                   |                     |
+#                 Failed                Passed
+#                   |                     |
+#                   v                     v
+#                 REJECT           Embeddings Provided?
+#                                         |
+#                              +----------+----------+
+#                              |                     |
+#                             Yes                    No
+#                              |                     |
+#                              v                     |
+#                       Similarity Check              |
+#                              |                     |
+#                              +----------+----------+
+#                                         |
+#                                         v
+#                                  LLM Provided?
+#                                         |
+#                              +----------+----------+
+#                              |                     |
+#                             Yes                    No
+#                              |                     |
+#                              v                     |
+#                         LLM Evaluation             |
+#                              |                     |
+#                              +----------+----------+
+#                                         |
+#                                         v
+#                               Final Quality Result
+#                                         |
+#                              +----------+----------+
+#                              |                     |
+#                            Passed                Failed
+#                              |                     |
+#                              v                     v
+#                         ALLOW CONTEXT             REJECT
+#                         FOR RAG
+#
+# =============================================================================

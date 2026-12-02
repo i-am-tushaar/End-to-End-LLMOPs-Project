@@ -330,3 +330,74 @@ def detect_pii(text: str) -> Dict[str, List[str]]:
         "identity_numbers": aadhaar_numbers + pan_numbers,
         "addresses": detect_addresses(text),
     }
+
+
+
+# =============================================================================
+# PII DETECTION - WORKFLOW & FLOWCHART
+# =============================================================================
+#
+# NUMBERED WORKFLOW:
+#
+# 1. detect_pii() receives the text that needs to be checked for personal
+#    information.
+#
+# 2. _validate_text() checks whether the input is a valid string.
+#
+# 3. Individual detection functions use predefined regex patterns to
+#    identify emails, phone numbers, Aadhaar-like numbers, and PAN numbers.
+#
+# 4. Phone detection masks Aadhaar and PAN values first to reduce
+#    duplicate or incorrect phone-number matches.
+#
+# 5. detect_addresses() searches for recognizable addresses introduced
+#    by labels such as Address, Home Address, or Residential Address.
+#
+# 6. detect_identity_numbers() combines the detected Aadhaar and PAN values.
+#
+# 7. detect_pii() combines all detection results into a dictionary
+#    containing separate lists for each supported PII category.
+#
+# 8. The calling module, such as output_safety.py, uses these results
+#    to identify and redact sensitive information.
+#
+# ASCII FLOWCHART:
+#
+#                       Input Text
+#                           |
+#                           v
+#                      detect_pii()
+#                           |
+#                           v
+#                     Validate Input
+#                           |
+#                           v
+#                    Regex Detection
+#                           |
+#          +----------------+----------------+
+#          |        |        |       |        |
+#        Email    Phone   Aadhaar   PAN    Address
+#          |        |        |       |        |
+#          |        v        |       |        |
+#          |   Mask Aadhaar  |       |        |
+#          |    and PAN      |       |        |
+#          |        |        |       |        |
+#          +--------+--------+-------+--------+
+#                           |
+#                           v
+#                  Combine Detection Results
+#                           |
+#                           v
+#                   Return PII Dictionary
+#                           |
+#                           v
+#                Used by Output Safety Module
+#
+# IMPORTANT NOTES:
+#
+# - Detection uses Python regex patterns, not ML or an LLM.
+# - Identity numbers are checked by format only, not officially verified.
+# - Address detection supports recognizable labelled formats only.
+# - False positives and missed detections are possible.
+#
+# =============================================================================

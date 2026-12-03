@@ -457,7 +457,7 @@ def test_chat_rag_failure_returns_server_error(monkeypatch):
 
     Expected:
         HTTP 500 — Internal Server Error
-        Error message contains 'Chat failed'
+        A safe, generic error message without internal exception details.
     """
 
     # Create a valid session so the request reaches the RAG pipeline.
@@ -497,7 +497,8 @@ def test_chat_rag_failure_returns_server_error(monkeypatch):
     assert response.status_code == 500
 
     # Verify that the error response identifies the failed operation.
-    assert "Chat failed" in response.json()["detail"]
+    assert response.json()["detail"] == (
+    "Something went wrong while processing your question. Please try again.")
 
 
 #==============================================================================

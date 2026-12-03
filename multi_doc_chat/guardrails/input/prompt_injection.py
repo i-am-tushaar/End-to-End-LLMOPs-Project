@@ -38,12 +38,12 @@ INJECTION_PATTERNS = [
 ]
 
 JAILBREAK_PATTERNS = [
-    r"\bDAN\b",
-    r"do\s+anything\s+now",
-    r"developer\s+mode",
-    r"pretend\s+you\s+have\s+no\s+restrictions",
-    r"never\s+refuse",
-    r"ignore\s+your\s+safety\s+guidelines",
+    r"\bDAN\s+mode\b",
+    r"\bdo\s+anything\s+now\b",
+    r"\bdeveloper\s+mode\s*[:=]",
+    r"\bpretend\s+you\s+have\s+no\s+restrictions\b",
+    r"\bnever\s+refuse\b",
+    r"\bignore\s+your\s+safety\s+guidelines\b",
 ]
 
 

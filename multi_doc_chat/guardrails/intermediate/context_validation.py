@@ -168,7 +168,8 @@ def check_context_quality(
     llm: Any = None,
     similarity_threshold: float = 0.50,
 ) -> Dict[str, Any]:
-    """Combine rule-based, similarity-based, and optional LLM context checks."""
+    """Validate context using basic checks and available quality evaluators."""
+
     basic_result = validate_context(documents)
 
     if not basic_result["passed"]:
@@ -183,6 +184,7 @@ def check_context_quality(
         "basic_check": basic_result,
     }
 
+    # Similarity is retained as a diagnostic signal.
     if embeddings is not None:
         similarity_result = calculate_context_relevance(
             query,
@@ -192,9 +194,7 @@ def check_context_quality(
         )
         result["similarity_check"] = similarity_result
 
-        if not similarity_result["passed"]:
-            result["passed"] = False
-
+    # LLM evaluates actual relevance and sufficiency.
     if llm is not None:
         llm_result = evaluate_context_with_llm(
             query,
@@ -202,14 +202,16 @@ def check_context_quality(
             llm,
         )
         result["llm_check"] = llm_result
+        result["passed"] = llm_result["passed"]
 
-        if not llm_result["passed"]:
-            result["passed"] = False
+    # Without an LLM, similarity remains the fallback.
+    elif embeddings is not None:
+        result["passed"] = result["similarity_check"]["passed"]
 
     result["reason"] = (
         "Context passed all configured checks."
         if result["passed"]
-        else "Context failed one or more quality checks."
+        else "Retrieved context is not sufficiently relevant or complete."
     )
 
     return result

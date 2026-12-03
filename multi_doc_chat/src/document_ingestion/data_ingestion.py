@@ -202,13 +202,28 @@ class ChatIngestor:
 
             log.info("FAISS index updated", added=added, index=str(self.faiss_dir))
 
+        
             # Configure retrieval parameters.
             search_kwargs = {"k": k}
-            if search_type == "mmr":
-                search_kwargs.update({"fetch_k": fetch_k, "lambda_mult": lambda_mult})
-                log.info("Using MMR search", k=k, fetch_k=fetch_k, lambda_mult=lambda_mult)
 
-            return vector_store.as_retriever(search_type=search_type, search_kwargs=search_kwargs)
+            if search_type == "mmr":
+                search_kwargs.update({
+                    "fetch_k": fetch_k,
+                    "lambda_mult": lambda_mult
+                })
+                log.info(
+                    "Using MMR search",
+                    k=k,
+                    fetch_k=fetch_k,
+                    lambda_mult=lambda_mult
+                )
+            else:
+                log.info("Using similarity search", k=k)
+
+            return vector_store.as_retriever(
+                search_type=search_type,
+                search_kwargs=search_kwargs
+            )
 
         except Exception as e:
             log.error("Failed to build retriever", error=str(e))

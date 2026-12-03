@@ -30,6 +30,7 @@ Note:
 """
 
 from typing import Any, Dict, List, Optional
+import traceback
 
 from multi_doc_chat.guardrails.input.input_safety import (
     check_input_safety,
@@ -200,12 +201,28 @@ class GuardrailsManager:
         )
 
         if not document_result["passed"]:
+            blocked = [
+                result for result in document_result["results"]
+                if not result["passed"]
+            ]
+
+            print("\n========== DOCUMENT SAFETY FAILURE ==========")
+
+            for result in blocked:
+                print("Category:", result["category"])
+                print("Reason:", result["reason"])
+                print("Detected by:", result["detected_by"])
+                print("ML Confidence:", result["ml_confidence"])
+
+            print("==============================================\n")
+
             return {
                 "passed": False,
                 "stage": "intermediate",
                 "reason": "Unsafe retrieved documents were detected.",
                 "document_safety": document_result,
             }
+        
 
         safe_documents = document_result["safe_documents"]
 
@@ -218,13 +235,30 @@ class GuardrailsManager:
         scope_response = None
 
         if self.llm is not None:
-            scope_result = classify_scope(
-                user_query,
-                retrieved_context,
-                self.llm,
-            )
+            try:
+                scope_result = classify_scope(
+                    user_query,
+                    retrieved_context,
+                    self.llm,
+                )
 
-            scope_response = get_scope_response(scope_result)
+                scope_response = get_scope_response(scope_result)
+
+            except Exception as error:
+                traceback.print_exc()
+                return {
+                    "passed": False,
+                    "stage": "intermediate",
+                    "reason": (
+                        "Scope validation could not be completed. "
+                        "Please try again."
+                    ),
+                    "scope": {
+                        "category": "VALIDATION_ERROR",
+                        "error_type": type(error).__name__,
+                    },
+                    "document_safety": document_result,
+                }
 
             if scope_result["category"] == "OUT_OF_SCOPE":
                 return {
@@ -244,6 +278,10 @@ class GuardrailsManager:
             llm=self.llm,
             similarity_threshold=self.similarity_threshold,
         )
+        print("\n========== GUARDRAILS DEBUG ==========")
+        print("SCOPE RESULT:", scope_result)
+        print("CONTEXT QUALITY RESULT:", context_result)
+        print("======================================\n")
 
         if not context_result["passed"]:
             return {

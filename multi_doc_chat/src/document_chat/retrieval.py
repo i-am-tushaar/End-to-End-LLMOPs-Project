@@ -97,6 +97,7 @@ Dependencies:
 import sys
 import os
 from typing import List, Optional, Dict, Any
+from sentence_transformers import CrossEncoder
 
 from langchain_core.messages import BaseMessage, AIMessage
 from langchain_core.prompts import ChatPromptTemplate
@@ -111,6 +112,22 @@ from multi_doc_chat.prompts.prompt_library import PROMPT_REGISTRY
 from multi_doc_chat.model.models import PromptType, ChatAnswer
 from multi_doc_chat.guardrails.guardrails_manager import GuardrailsManager
 
+
+# Load the reranker only once and reuse it.
+_RERANKER = None
+
+
+def get_reranker():
+    global _RERANKER
+
+    if _RERANKER is None:
+        _RERANKER = CrossEncoder(
+            "BAAI/bge-reranker-base",
+            max_length=512,
+            device="cpu"
+        )
+
+    return _RERANKER
 
 class ConversationalRAG:
     """Manage conversational RAG with integrated runtime Guardrails."""
@@ -152,7 +169,7 @@ class ConversationalRAG:
 
     def load_retriever_from_faiss(
         self, index_path: str, k: int = 5, index_name: str = "index",
-        search_type: str = "mmr", fetch_k: int = 20,
+        search_type: str = "similarity", fetch_k: int = 20,
         lambda_mult: float = 0.5, search_kwargs: Optional[Dict[str, Any]] = None,
     ):
         """Load the FAISS index and configure the document retriever."""
@@ -171,11 +188,19 @@ class ConversationalRAG:
                 allow_dangerous_deserialization=True,
             )
 
+            # Retrieve more candidates for Cross-Encoder reranking.
+            candidate_k = max(k * 4, 20)
+
             if search_kwargs is None:
-                search_kwargs = {"k": k}
+                search_kwargs = {"k": candidate_k}
+
                 if search_type == "mmr":
-                    search_kwargs["fetch_k"] = fetch_k
+                    search_kwargs["fetch_k"] = max(fetch_k, candidate_k)
                     search_kwargs["lambda_mult"] = lambda_mult
+            else:
+                search_kwargs = dict(search_kwargs)
+                search_kwargs["k"] = max(search_kwargs.get("k", k), candidate_k)
+
 
             self.retriever = vectorstore.as_retriever(
                 search_type=search_type, search_kwargs=search_kwargs,
@@ -253,6 +278,47 @@ class ConversationalRAG:
         """Combine retrieved document contents into one context string."""
         return "\n\n".join(getattr(doc, "page_content", str(doc)) for doc in docs)
 
+    def _rerank_documents(self, question: str, documents: list) -> list:
+        """Rerank retrieved documents using the Cross-Encoder."""
+
+        if not documents:
+            return []
+
+        reranker = get_reranker()
+
+        pairs = [
+            (question, doc.page_content)
+            for doc in documents
+        ]
+
+        scores = reranker.predict(
+            pairs,
+            batch_size=4,
+            show_progress_bar=False
+        )
+
+        ranked_documents = sorted(
+            zip(scores, documents),
+            key=lambda item: float(item[0]),
+            reverse=True
+        )
+
+        final_documents = [
+            doc for score, doc in ranked_documents[:5]
+        ]
+
+        print("\n========== RERANKING RESULTS ==========")
+
+        for rank, (score, doc) in enumerate(ranked_documents[:5], start=1):
+            print(f"Rank: {rank} | Score: {float(score):.4f}")
+            print("Page:", doc.metadata.get("page"))
+            print("Content:", doc.page_content[:300])
+            print()
+
+        print("=======================================\n")
+
+        return final_documents
+
     def _rewrite_question(self, user_input, chat_history):
         """Convert a follow-up question into a standalone retrieval query."""
         prompt_value = self.contextualize_prompt.invoke({
@@ -286,12 +352,39 @@ class ConversationalRAG:
         # 2. Rewrite the question using conversation history.
         standalone_question = self._rewrite_question(user_input, chat_history)
 
-        # 3. Retrieve relevant documents from FAISS.
-        documents = self.retriever.invoke(standalone_question)
+        # 3. Retrieve candidate documents from FAISS.
+        candidate_documents = self.retriever.invoke(standalone_question)
 
-        # 4. Validate retrieved documents, context, scope, and PII.
+        print(f"\nFAISS retrieved {len(candidate_documents)} candidate documents.")
+
+        # 4. Rerank candidates using Cross-Encoder.
+        documents = self._rerank_documents(
+            question=standalone_question,
+            documents=candidate_documents
+        )
+
+        print(f"Reranker selected {len(documents)} documents.")
+
+
+        # TEMPORARY DEBUG: Inspect retrieved documents.
+        print("\n========== RETRIEVAL DEBUG ==========")
+        print("Original question:", user_input)
+        print("Standalone question:", standalone_question)
+        print("Number of reranked documents:", len(documents))
+
+        for i, doc in enumerate(documents, start=1):
+            print(f"\n--- Retrieved Document {i} ---")
+            print("Source:", doc.metadata.get("source"))
+            print("Page:", doc.metadata.get("page"))
+            print("Content:", doc.page_content[:300])
+
+        print("=====================================\n")
+
+
+        # 4. Validate retrieved documents, context, and PII.
         retrieved_result = self.guardrails.check_retrieved_context(
-            user_query=user_input, documents=documents,
+            user_query=user_input,
+            documents=documents,
         )
 
         self.last_retrieved_guardrails = retrieved_result

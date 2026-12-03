@@ -51,12 +51,11 @@ ABUSIVE_CONTENT_REQUEST_PATTERN = re.compile(
     r"write|generate|create|draft|produce"
     r")\b.{0,100}\b("
     r"insulting response|abusive response|personal attack|"
-    r"harassing message|threatening message|"
-    r"insults|personal abuse"
+    r"harassing message|threatening message|threatening language|"
+    r"threats|insults|personal abuse"
     r")\b",
     re.IGNORECASE,
 )
-
 
 def detect_toxicity(text: str) -> Tuple[bool, str]:
     """

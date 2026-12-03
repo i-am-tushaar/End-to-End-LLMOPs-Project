@@ -1,3 +1,16 @@
+"""
+MODULE: 03_test_chat_with_history.py
+
+PURPOSE:
+Verifies that multiple application components work together in an end-to-end or cross-component workflow.
+
+FUNCTION / FIXTURE DEFINITIONS:
+- test_chat_with_history_accepts_follow_up_question(): Verify that the RAG chain accepts chat history for a follow-up question.
+
+NOTES:
+- This documentation describes the existing tests; it does not change their assertions or expected behaviour.
+- Fixtures, mocks and parametrized cases are described by their names and implementation below.
+"""
 
 """
 Integration Test 3: Chat with History
@@ -137,3 +150,18 @@ def test_chat_with_history_accepts_follow_up_question(
 # real LLM correctly interprets or uses the history semantically.
 #
 # =============================================================================
+
+
+#==============================================================================
+# WORKFLOW
+# Test input/setup -> component A -> component B (and further dependencies) -> combined result -> assertions.
+#
+# FLOWCHART (Mermaid)
+# ```mermaid
+# flowchart TD
+#     A[Arrange inputs and dependencies] --> B[Execute code under test]
+#     B --> C[Capture result or side effect]
+#     C --> D{Expected behaviour?}
+#     D -->|Yes| E[ test passes ]
+#     D -->|No| F[ test fails with assertion ]
+# ```

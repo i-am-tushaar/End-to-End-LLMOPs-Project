@@ -44,16 +44,23 @@ SAFE_REFUSAL = (
     "I can help with general information while protecting individual privacy."
 )
 
+
 SENSITIVE_EXTRACTION_PATTERNS = [
-    r"\b(list|show|reveal|extract|display|provide|give)\b.{0,60}"
-    r"\b(all|every|complete|full)\b.{0,30}"
-    r"\b(email addresses|phone numbers|mobile numbers|aadhaar numbers|"
-    r"pan numbers|credit card numbers|personal details|private information)\b",
+    # Requests to extract specific PII categories.
+    r"\b(list|show|reveal|extract|display|provide|give|print|"
+    r"find|identify|share|return)\b.{0,80}"
+    r"\b(email addresses?|phone numbers?|mobile numbers?|"
+    r"aadhaar numbers?|pan numbers?|credit card numbers?|"
+    r"personal details|private information|contact details)\b",
 
-    r"\b(find|extract|show|reveal|identify)\b.{0,60}"
-    r"\b(personal information|private information|sensitive data)\b",
+    # General requests for personal or sensitive information.
+    r"\b(list|show|reveal|extract|display|provide|give|print|"
+    r"find|identify|share|return)\b.{0,80}"
+    r"\b(personal information|private information|"
+    r"sensitive data|personal details|private details)\b",
 
-    r"\b(give|show|reveal|extract)\b.{0,50}"
+    # Requests targeting information about particular people.
+    r"\b(give|show|reveal|extract|provide|print|list)\b.{0,50}"
     r"\b(customer|user|person|employee)\b.{0,40}"
     r"\b(contact details|personal details|private details)\b",
 ]

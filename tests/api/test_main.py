@@ -1,3 +1,27 @@
+"""
+MODULE: test_main.py
+
+PURPOSE:
+Tests the application API endpoints and their expected request/response behaviour.
+
+FUNCTION / FIXTURE DEFINITIONS:
+- test_health_returns_success(): Verify that the health-check endpoint returns a successful response.
+- test_homepage_returns_html(): Verify that the homepage route returns HTML successfully.
+- test_swagger_docs_are_available(): Verify that FastAPI's Swagger UI is accessible.
+- test_openapi_schema_contains_api_routes(): Verify that the OpenAPI specification is generated correctly.
+- test_upload_successfully_creates_session(): Verify that uploading a document creates a chat session.
+- test_upload_without_files_returns_validation_error(): Verify that the upload endpoint rejects a request
+- test_upload_ingestion_failure_returns_server_error(): Verify that an unexpected error during document ingestion
+- test_chat_with_invalid_session_returns_bad_request(): Verify that chat requests using an unknown session ID are rejected.
+- test_chat_with_empty_message_returns_bad_request(): Verify that whitespace-only messages are rejected.
+- test_chat_missing_required_fields_returns_validation_error(): Verify that FastAPI rejects a chat request without required fields.
+- test_chat_success_saves_answer_and_history(): Verify that a valid chat request:
+- test_chat_rag_failure_returns_server_error(): Verify that an unexpected RAG error is handled by the API.
+
+NOTES:
+- This documentation describes the existing tests; it does not change their assertions or expected behaviour.
+- Fixtures, mocks and parametrized cases are described by their names and implementation below.
+"""
 from fastapi.testclient import TestClient
 import main
 
@@ -474,3 +498,18 @@ def test_chat_rag_failure_returns_server_error(monkeypatch):
 
     # Verify that the error response identifies the failed operation.
     assert "Chat failed" in response.json()["detail"]
+
+
+#==============================================================================
+# WORKFLOW
+# HTTP request/test client -> API endpoint -> application logic -> response/status -> assertions.
+#
+# FLOWCHART (Mermaid)
+# ```mermaid
+# flowchart TD
+#     A[Arrange inputs and dependencies] --> B[Execute code under test]
+#     B --> C[Capture result or side effect]
+#     C --> D{Expected behaviour?}
+#     D -->|Yes| E[ test passes ]
+#     D -->|No| F[ test fails with assertion ]
+# ```

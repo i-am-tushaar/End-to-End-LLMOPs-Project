@@ -89,3 +89,20 @@ Run only tests marked as integration:
 ```bash
 uv run pytest -m integration -v
 ```
+
+
+## 5. Updated implemented integration-test structure
+
+The current integration folder includes a sixth test dedicated to the Guardrails pipeline:
+
+```text
+tests/integration/
+├── 01_test_document_ingestion.py
+├── 02_test_retrieval_chain.py
+├── 03_test_chat_with_history.py
+├── 04_test_api_upload_chat.py
+├── 05_test_config_model.py
+└── 06_test_guardrails_pipeline.py
+```
+
+Latest shared result for `06_test_guardrails_pipeline.py`: **4 passed**. The results for tests 01–05 in this archive are historical and should be rerun before being treated as current.

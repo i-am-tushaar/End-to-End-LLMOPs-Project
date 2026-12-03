@@ -1,4 +1,26 @@
 """
+MODULE: test_prompt_library.py
+
+PURPOSE:
+Verifies the behaviour of the corresponding application component in isolation.
+
+FUNCTION / FIXTURE DEFINITIONS:
+- test_contextualize_prompt_is_chat_prompt_template(): Test or fixture function; see its assertions and setup below.
+- test_contextualize_prompt_has_required_variables(): Test or fixture function; see its assertions and setup below.
+- test_contextualize_prompt_contains_rewrite_instruction(): Test or fixture function; see its assertions and setup below.
+- test_context_qa_prompt_is_chat_prompt_template(): Test or fixture function; see its assertions and setup below.
+- test_context_qa_prompt_has_required_variables(): Test or fixture function; see its assertions and setup below.
+- test_context_qa_prompt_contains_grounding_rules(): Test or fixture function; see its assertions and setup below.
+- test_both_prompts_use_messages_placeholder(): Test or fixture function; see its assertions and setup below.
+- test_prompt_registry_contains_expected_keys(): Test or fixture function; see its assertions and setup below.
+- test_prompt_registry_references_correct_prompts(): Test or fixture function; see its assertions and setup below.
+- test_all_registered_prompts_are_chat_prompt_templates(): Test or fixture function; see its assertions and setup below.
+
+NOTES:
+- This documentation describes the existing tests; it does not change their assertions or expected behaviour.
+- Fixtures, mocks and parametrized cases are described by their names and implementation below.
+"""
+"""
 Unit tests for prompt_library.py
 
 Purpose:
@@ -69,14 +91,15 @@ def test_context_qa_prompt_has_required_variables():
 # 6. Test question-answer prompt instructions
 # ---------------------------------------------------------
 def test_context_qa_prompt_contains_grounding_rules():
-    # Answers must rely on retrieved context and stay concise.
+    # Answers must rely on retrieved documents and stay concise.
     system_message = context_qa_prompt.messages[0]
     prompt_text = system_message.prompt.template
 
-    assert "provided context" in prompt_text
-    assert "I don't know." in prompt_text
+    assert "provided uploaded document context" in prompt_text
+    assert "Use only information supported by the retrieved documents" in prompt_text
+    assert "Do not invent facts or unsupported information" in prompt_text
+    assert "information was not found" in prompt_text
     assert "three sentences" in prompt_text
-
 
 # ---------------------------------------------------------
 # 7. Test conversation history placeholders
@@ -127,3 +150,18 @@ def test_all_registered_prompts_are_chat_prompt_templates():
         isinstance(prompt, ChatPromptTemplate)
         for prompt in PROMPT_REGISTRY.values()
     )
+
+
+#==============================================================================
+# WORKFLOW
+# Arrange test inputs and dependencies -> call the component under test -> inspect returned value or side effect -> assert expected behaviour.
+#
+# FLOWCHART (Mermaid)
+# ```mermaid
+# flowchart TD
+#     A[Arrange inputs and dependencies] --> B[Execute code under test]
+#     B --> C[Capture result or side effect]
+#     C --> D{Expected behaviour?}
+#     D -->|Yes| E[ test passes ]
+#     D -->|No| F[ test fails with assertion ]
+# ```

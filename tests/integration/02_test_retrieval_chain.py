@@ -1,3 +1,16 @@
+"""
+MODULE: 02_test_retrieval_chain.py
+
+PURPOSE:
+Verifies that multiple application components work together in an end-to-end or cross-component workflow.
+
+FUNCTION / FIXTURE DEFINITIONS:
+- test_retrieval_chain_loads_index_and_returns_answer(): Verify the flow from a saved FAISS index to a generated RAG answer.
+
+NOTES:
+- This documentation describes the existing tests; it does not change their assertions or expected behaviour.
+- Fixtures, mocks and parametrized cases are described by their names and implementation below.
+"""
 
 """
 Integration Test 2: Retrieval Chain Integration
@@ -160,3 +173,17 @@ def test_retrieval_chain_loads_index_and_returns_answer(
 # to avoid real embedding-provider and LLM API calls.
 #
 # =============================================================================
+
+#==============================================================================
+# WORKFLOW
+# Test input/setup -> component A -> component B (and further dependencies) -> combined result -> assertions.
+#
+# FLOWCHART (Mermaid)
+# ```mermaid
+# flowchart TD
+#     A[Arrange inputs and dependencies] --> B[Execute code under test]
+#     B --> C[Capture result or side effect]
+#     C --> D{Expected behaviour?}
+#     D -->|Yes| E[ test passes ]
+#     D -->|No| F[ test fails with assertion ]
+# ```

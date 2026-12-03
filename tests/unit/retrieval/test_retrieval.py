@@ -1,4 +1,26 @@
 """
+MODULE: test_retrieval.py
+
+PURPOSE:
+Verifies the behaviour of the corresponding application component in isolation.
+
+FUNCTION / FIXTURE DEFINITIONS:
+- test_conversational_rag_initialization(): Test or fixture function; see its assertions and setup below.
+- test_initialization_fails_when_llm_cannot_load(): Test or fixture function; see its assertions and setup below.
+- test_format_docs_combines_document_content(): Test or fixture function; see its assertions and setup below.
+- test_format_docs_with_empty_list(): Test or fixture function; see its assertions and setup below.
+- test_invoke_without_initialized_chain(): Test or fixture function; see its assertions and setup below.
+- test_invoke_returns_valid_answer(): Test or fixture function; see its assertions and setup below.
+- test_invoke_returns_fallback_for_empty_answer(): Test or fixture function; see its assertions and setup below.
+- test_invoke_rejects_invalid_answer(): Test or fixture function; see its assertions and setup below.
+- test_load_retriever_fails_for_missing_directory(): Test or fixture function; see its assertions and setup below.
+- test_invoke_passes_chat_history(): Test or fixture function; see its assertions and setup below.
+
+NOTES:
+- This documentation describes the existing tests; it does not change their assertions or expected behaviour.
+- Fixtures, mocks and parametrized cases are described by their names and implementation below.
+"""
+"""
 Unit tests for retrieval.py
 
 Purpose:
@@ -193,3 +215,18 @@ def test_invoke_passes_chat_history(mock_model_loader):
             "chat_history": history,
         }
     )
+
+
+#==============================================================================
+# WORKFLOW
+# Arrange test inputs and dependencies -> call the component under test -> inspect returned value or side effect -> assert expected behaviour.
+#
+# FLOWCHART (Mermaid)
+# ```mermaid
+# flowchart TD
+#     A[Arrange inputs and dependencies] --> B[Execute code under test]
+#     B --> C[Capture result or side effect]
+#     C --> D{Expected behaviour?}
+#     D -->|Yes| E[ test passes ]
+#     D -->|No| F[ test fails with assertion ]
+# ```

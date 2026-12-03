@@ -1,4 +1,17 @@
 """
+MODULE: 01_test_document_ingestion.py
+
+PURPOSE:
+Verifies that multiple application components work together in an end-to-end or cross-component workflow.
+
+FUNCTION / FIXTURE DEFINITIONS:
+- test_document_ingestion_creates_faiss_index(): Verify the full ingestion flow from an uploaded text file to a retriever.
+
+NOTES:
+- This documentation describes the existing tests; it does not change their assertions or expected behaviour.
+- Fixtures, mocks and parametrized cases are described by their names and implementation below.
+"""
+"""
 Integration Test 1: Document Ingestion Integration
 
 Purpose:
@@ -143,3 +156,17 @@ def test_document_ingestion_creates_faiss_index(
 # Temporary directories prevent changes to the project's real data folders.
 #
 # =============================================================================
+
+#==============================================================================
+# WORKFLOW
+# Test input/setup -> component A -> component B (and further dependencies) -> combined result -> assertions.
+#
+# FLOWCHART (Mermaid)
+# ```mermaid
+# flowchart TD
+#     A[Arrange inputs and dependencies] --> B[Execute code under test]
+#     B --> C[Capture result or side effect]
+#     C --> D{Expected behaviour?}
+#     D -->|Yes| E[ test passes ]
+#     D -->|No| F[ test fails with assertion ]
+# ```

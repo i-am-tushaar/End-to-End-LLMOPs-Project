@@ -1,3 +1,24 @@
+"""
+MODULE: test_document_ops.py
+
+PURPOSE:
+Verifies the behaviour of the corresponding application component in isolation.
+
+FUNCTION / FIXTURE DEFINITIONS:
+- test_load_pdf_documents(): Test or fixture function; see its assertions and setup below.
+- test_load_docx_documents(): Test or fixture function; see its assertions and setup below.
+- test_load_txt_documents(): Test or fixture function; see its assertions and setup below.
+- test_unsupported_extension_is_skipped(): Test or fixture function; see its assertions and setup below.
+- test_load_documents_returns_empty_list(): Test or fixture function; see its assertions and setup below.
+- test_loader_error_raises_document_portal_exception(): Test or fixture function; see its assertions and setup below.
+- test_file_adapter_name_and_getbuffer(): Test or fixture function; see its assertions and setup below.
+- test_file_adapter_default_name(): Test or fixture function; see its assertions and setup below.
+- test_file_adapter_resets_file_pointer(): Test or fixture function; see its assertions and setup below.
+
+NOTES:
+- This documentation describes the existing tests; it does not change their assertions or expected behaviour.
+- Fixtures, mocks and parametrized cases are described by their names and implementation below.
+"""
 
 """
 Unit tests for document_ops.py
@@ -184,3 +205,17 @@ def test_file_adapter_resets_file_pointer():
     # getbuffer() should reset the pointer to the beginning
     # so the complete content is returned.
     assert adapter.getbuffer() == b"Hello world"
+
+#==============================================================================
+# WORKFLOW
+# Arrange test inputs and dependencies -> call the component under test -> inspect returned value or side effect -> assert expected behaviour.
+#
+# FLOWCHART (Mermaid)
+# ```mermaid
+# flowchart TD
+#     A[Arrange inputs and dependencies] --> B[Execute code under test]
+#     B --> C[Capture result or side effect]
+#     C --> D{Expected behaviour?}
+#     D -->|Yes| E[ test passes ]
+#     D -->|No| F[ test fails with assertion ]
+# ```

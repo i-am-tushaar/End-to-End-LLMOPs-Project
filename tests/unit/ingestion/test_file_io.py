@@ -1,4 +1,30 @@
 """
+MODULE: test_file_io.py
+
+PURPOSE:
+Verifies the behaviour of the corresponding application component in isolation.
+
+FUNCTION / FIXTURE DEFINITIONS:
+- test_get_filename_from_upload_file(): Verify that filename takes priority over the name attribute.
+- test_get_filename_from_generic_file(): Verify that the name attribute is used when filename is unavailable.
+- test_get_filename_uses_default_name(): Verify that 'file' is returned when no filename or name exists.
+- test_read_bytes_from_upload_file(): Verify that content is read from an upload object's file attribute.
+- test_read_bytes_from_regular_file_object(): Verify that content can be read directly using read().
+- test_read_bytes_from_getbuffer_object(): Verify that memoryview content is converted into bytes.
+- test_read_bytes_rejects_unsupported_object(): Verify that an object without a supported reading method raises ValueError.
+- test_safe_filename_removes_unsafe_characters(): Verify that unsafe characters are replaced and the extension is preserved.
+- test_safe_filename_generates_unique_names(): Verify that repeated filenames produce different generated names.
+- test_supported_extensions_are_saved(): Verify that every configured file extension is accepted and saved.
+- test_unsupported_extension_is_skipped(): Verify that unsupported file types are skipped without saving.
+- test_save_uploaded_files_creates_target_directory(): Verify that the destination directory is created when it does not exist.
+- test_save_uploaded_files_with_empty_list(): Verify that an empty upload list returns an empty list.
+- test_save_uploaded_files_wraps_read_errors(): Verify that file reading errors are wrapped in DocumentPortalException.
+
+NOTES:
+- This documentation describes the existing tests; it does not change their assertions or expected behaviour.
+- Fixtures, mocks and parametrized cases are described by their names and implementation below.
+"""
+"""
 Unit Tests for File I/O Utilities
 =================================
 
@@ -286,3 +312,17 @@ def test_save_uploaded_files_wraps_read_errors(tmp_path):
     # Step 4: Verify that the error is wrapped in DocumentPortalException.
     with pytest.raises(DocumentPortalException):
         save_uploaded_files([uploaded_file], tmp_path)
+
+#==============================================================================
+# WORKFLOW
+# Arrange test inputs and dependencies -> call the component under test -> inspect returned value or side effect -> assert expected behaviour.
+#
+# FLOWCHART (Mermaid)
+# ```mermaid
+# flowchart TD
+#     A[Arrange inputs and dependencies] --> B[Execute code under test]
+#     B --> C[Capture result or side effect]
+#     C --> D{Expected behaviour?}
+#     D -->|Yes| E[ test passes ]
+#     D -->|No| F[ test fails with assertion ]
+# ```

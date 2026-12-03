@@ -1,3 +1,5 @@
+> **Result freshness note:** This report contains a previously recorded result. It was not included in the latest shared verification evidence (562 unit tests, 4 Guardrails integration tests, and 12 safety regression tests). Rerun the command in this report against the current code before describing its result as current.
+
 # Integration Test Results: Chat with History
 
 ## 1. Overview

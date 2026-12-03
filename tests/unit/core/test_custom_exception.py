@@ -1,3 +1,22 @@
+"""
+MODULE: test_custom_exception.py
+
+PURPOSE:
+Verifies the behaviour of the corresponding application component in isolation.
+
+FUNCTION / FIXTURE DEFINITIONS:
+- test_custom_exception_stores_error_message(): Test or fixture function; see its assertions and setup below.
+- test_custom_exception_captures_file_and_line(): Test or fixture function; see its assertions and setup below.
+- test_custom_exception_includes_traceback_for_original_exception(): Test or fixture function; see its assertions and setup below.
+- test_custom_exception_repr(): Test or fixture function; see its assertions and setup below.
+- test_custom_exception_without_traceback_uses_unknown_location(): Test or fixture function; see its assertions and setup below.
+- test_custom_exception_uses_current_exception(): Test or fixture function; see its assertions and setup below.
+- test_custom_exception_accepts_sys_module(): Test or fixture function; see its assertions and setup below.
+
+NOTES:
+- This documentation describes the existing tests; it does not change their assertions or expected behaviour.
+- Fixtures, mocks and parametrized cases are described by their names and implementation below.
+"""
 import sys
 
 from multi_doc_chat.exception.custom_exception import DocumentPortalException
@@ -109,3 +128,17 @@ def test_custom_exception_accepts_sys_module():
     assert "ValueError: System exception" in error.traceback_str
     assert error.file_name.endswith("test_custom_exception.py")
     assert error.lineno > 0
+
+#==============================================================================
+# WORKFLOW
+# Arrange test inputs and dependencies -> call the component under test -> inspect returned value or side effect -> assert expected behaviour.
+#
+# FLOWCHART (Mermaid)
+# ```mermaid
+# flowchart TD
+#     A[Arrange inputs and dependencies] --> B[Execute code under test]
+#     B --> C[Capture result or side effect]
+#     C --> D{Expected behaviour?}
+#     D -->|Yes| E[ test passes ]
+#     D -->|No| F[ test fails with assertion ]
+# ```

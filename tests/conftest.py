@@ -1,3 +1,25 @@
+"""
+MODULE: conftest.py
+
+PURPOSE:
+Provides shared pytest fixtures and test configuration for the test suite.
+
+FUNCTION / FIXTURE DEFINITIONS:
+- client(): Test or fixture function; see its assertions and setup below.
+- clear_sessions(): Test or fixture function; see its assertions and setup below.
+- tmp_dirs(): Test or fixture function; see its assertions and setup below.
+- embed_query(): Test or fixture function; see its assertions and setup below.
+- embed_documents(): Test or fixture function; see its assertions and setup below.
+- __call__(): Test or fixture function; see its assertions and setup below.
+- __init__(): Test or fixture function; see its assertions and setup below.
+- stub_model_loader(): Test or fixture function; see its assertions and setup below.
+- stub_ingestor(): Test or fixture function; see its assertions and setup below.
+- stub_rag(): Test or fixture function; see its assertions and setup below.
+
+NOTES:
+- This documentation describes the existing tests; it does not change their assertions or expected behaviour.
+- Fixtures, mocks and parametrized cases are described by their names and implementation below.
+"""
 import os
 import io
 import types
@@ -150,3 +172,17 @@ def stub_rag(monkeypatch):
     monkeypatch.setattr(r, "ConversationalRAG", FakeRAG)
     monkeypatch.setattr(main, "ConversationalRAG", FakeRAG)
     yield FakeRAG
+
+#==============================================================================
+# WORKFLOW
+# Test session starts -> pytest loads shared fixtures -> tests request fixtures -> fixture values are provided -> tests execute.
+#
+# FLOWCHART (Mermaid)
+# ```mermaid
+# flowchart TD
+#     A[Arrange inputs and dependencies] --> B[Execute code under test]
+#     B --> C[Capture result or side effect]
+#     C --> D{Expected behaviour?}
+#     D -->|Yes| E[ test passes ]
+#     D -->|No| F[ test fails with assertion ]
+# ```

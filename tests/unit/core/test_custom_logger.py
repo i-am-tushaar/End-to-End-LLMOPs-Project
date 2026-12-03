@@ -1,3 +1,24 @@
+"""
+MODULE: test_custom_logger.py
+
+PURPOSE:
+Verifies the behaviour of the corresponding application component in isolation.
+
+FUNCTION / FIXTURE DEFINITIONS:
+- test_custom_logger_initialization(): Test or fixture function; see its assertions and setup below.
+- test_configure_sets_handlers_and_info_level(): Test or fixture function; see its assertions and setup below.
+- test_get_logger_returns_structured_logger(): Test or fixture function; see its assertions and setup below.
+- test_get_logger_uses_default_name(): Test or fixture function; see its assertions and setup below.
+- test_configure_includes_json_renderer(): Test or fixture function; see its assertions and setup below.
+- test_configure_includes_event_renamer(): Test or fixture function; see its assertions and setup below.
+- test_configure_includes_timestamp_processor(): Test or fixture function; see its assertions and setup below.
+- test_configure_includes_log_level_processor(): Test or fixture function; see its assertions and setup below.
+- test_get_logger_extracts_basename(): Test or fixture function; see its assertions and setup below.
+
+NOTES:
+- This documentation describes the existing tests; it does not change their assertions or expected behaviour.
+- Fixtures, mocks and parametrized cases are described by their names and implementation below.
+"""
 from pathlib import Path
 
 import pytest
@@ -245,3 +266,17 @@ def test_get_logger_extracts_basename(monkeypatch):
 
     assert result == "mock_logger"
     get_logger_mock.assert_called_once_with("data_ingestion.py")
+
+#==============================================================================
+# WORKFLOW
+# Arrange test inputs and dependencies -> call the component under test -> inspect returned value or side effect -> assert expected behaviour.
+#
+# FLOWCHART (Mermaid)
+# ```mermaid
+# flowchart TD
+#     A[Arrange inputs and dependencies] --> B[Execute code under test]
+#     B --> C[Capture result or side effect]
+#     C --> D{Expected behaviour?}
+#     D -->|Yes| E[ test passes ]
+#     D -->|No| F[ test fails with assertion ]
+# ```

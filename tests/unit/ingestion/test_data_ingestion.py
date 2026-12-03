@@ -1,3 +1,41 @@
+"""
+MODULE: test_data_ingestion.py
+
+PURPOSE:
+Verifies the behaviour of the corresponding application component in isolation.
+
+FUNCTION / FIXTURE DEFINITIONS:
+- test_chat_ingestor_initialization(): Test or fixture function; see its assertions and setup below.
+- test_chat_ingestor_without_session_dirs(): Test or fixture function; see its assertions and setup below.
+- test_generate_session_id_format(): Test or fixture function; see its assertions and setup below.
+- test_resolve_dir_with_session_enabled(): Test or fixture function; see its assertions and setup below.
+- test_split_documents_into_chunks(): Test or fixture function; see its assertions and setup below.
+- test_split_empty_document_list(): Test or fixture function; see its assertions and setup below.
+- test_split_chunks_have_overlap(): Test or fixture function; see its assertions and setup below.
+- test_supported_file_extensions(): Test or fixture function; see its assertions and setup below.
+- test_fingerprint_uses_source_and_row_id(): Test or fixture function; see its assertions and setup below.
+- test_fingerprint_uses_file_path(): Test or fixture function; see its assertions and setup below.
+- test_fingerprint_uses_sha256_fallback(): Test or fixture function; see its assertions and setup below.
+- test_faiss_manager_metadata_initialization(): Test or fixture function; see its assertions and setup below.
+- test_save_meta_writes_json(): Test or fixture function; see its assertions and setup below.
+- test_add_documents_skips_duplicates(): Test or fixture function; see its assertions and setup below.
+- test_add_documents_adds_new_document(): Test or fixture function; see its assertions and setup below.
+- test_add_documents_without_initialized_vector_store(): Test or fixture function; see its assertions and setup below.
+- test_load_or_create_without_index_or_texts(): Test or fixture function; see its assertions and setup below.
+- test_faiss_index_does_not_exist(): Test or fixture function; see its assertions and setup below.
+- test_faiss_index_exists(): Test or fixture function; see its assertions and setup below.
+- test_faiss_index_incomplete(): Test or fixture function; see its assertions and setup below.
+- test_load_or_create_with_empty_texts(): Test or fixture function; see its assertions and setup below.
+- test_faiss_manager_loads_existing_metadata(): Test or fixture function; see its assertions and setup below.
+- test_faiss_manager_handles_corrupted_metadata(): Test or fixture function; see its assertions and setup below.
+- test_faiss_manager_handles_null_metadata(): Test or fixture function; see its assertions and setup below.
+- test_faiss_manager_creates_index_directory(): Test or fixture function; see its assertions and setup below.
+- test_faiss_manager_default_metadata(): Test or fixture function; see its assertions and setup below.
+
+NOTES:
+- This documentation describes the existing tests; it does not change their assertions or expected behaviour.
+- Fixtures, mocks and parametrized cases are described by their names and implementation below.
+"""
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -198,23 +236,34 @@ def test_supported_file_extensions():
 # Objective: Verify that document fingerprints use source and row_id
 # when source metadata is available.
 def test_fingerprint_uses_source_and_row_id():
+    import hashlib
+
+    text = "Sample document text"
+
     fingerprint = FaissManager._fingerprint(
-        "Sample document text",
+        text,
         {"source": "document.pdf", "row_id": 42},
     )
 
-    assert fingerprint == "document.pdf::42"
+    expected_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()
 
+    assert fingerprint == f"document::42::{expected_hash}"
 
 # ## Test 10: Verify fingerprint uses file_path
 # Objective: Ensure file_path is used when source metadata is unavailable.
 def test_fingerprint_uses_file_path():
+    import hashlib
+
+    text = "Sample document text"
+
     fingerprint = FaissManager._fingerprint(
-        "Sample document text",
+        text,
         {"file_path": "report.pdf", "row_id": 7},
     )
 
-    assert fingerprint == "report.pdf::7"
+    expected_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+    assert fingerprint == f"report::7::{expected_hash}"
 
 
 # ## Test 11: Verify SHA-256 fingerprint fallback
@@ -223,11 +272,11 @@ def test_fingerprint_uses_sha256_fallback():
     import hashlib
 
     text = "Sample document text"
-    expected = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    expected_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()
 
     fingerprint = FaissManager._fingerprint(text, {})
 
-    assert fingerprint == expected
+    assert fingerprint == f"unknown::unknown::{expected_hash}"
 
 
 # ## Test 12: Verify FaissManager metadata initialization
@@ -267,19 +316,22 @@ def test_add_documents_skips_duplicates():
 
     manager = FaissManager.__new__(FaissManager)
     manager.vs = MagicMock()
-    manager._meta = {"rows": {"report.pdf::1": True}}
+    manager.index_dir = Path("test_index")
+    manager._meta = {"rows": {}}
 
     doc = Document(
         page_content="Sample content",
         metadata={"source": "report.pdf", "row_id": 1},
     )
 
+    key = FaissManager._fingerprint(doc.page_content, doc.metadata)
+    manager._meta["rows"][key] = True
+
     added = manager.add_documents([doc])
 
     assert added == 0
     manager.vs.add_documents.assert_not_called()
     manager.vs.save_local.assert_not_called()
-
 
 # ## Test 15: Verify new documents are added
 # Objective: Ensure new documents are added, saved, and counted correctly.
@@ -303,7 +355,8 @@ def test_add_documents_adds_new_document(tmp_path):
     assert added == 1
     manager.vs.add_documents.assert_called_once_with([doc])
     manager.vs.save_local.assert_called_once_with(str(tmp_path))
-    assert manager._meta["rows"]["new.pdf::1"] is True
+    key = FaissManager._fingerprint(doc.page_content, doc.metadata)
+    assert manager._meta["rows"][key] is True
     assert manager.meta_path.exists()
 
 
@@ -318,7 +371,7 @@ def test_add_documents_without_initialized_vector_store():
 
     with pytest.raises(
         RuntimeError,
-        match="Call load_or_create\\(\\) before add_documents_idempotent\\(\\)",
+        match="Call load_or_create\\(\\) before add_documents\\(\\)",
     ):
         manager.add_documents([])
 
@@ -475,3 +528,17 @@ def test_faiss_manager_default_metadata(tmp_path):
 
     assert manager._meta == {"rows": {}}
     assert not manager.meta_path.exists()
+
+#==============================================================================
+# WORKFLOW
+# Arrange test inputs and dependencies -> call the component under test -> inspect returned value or side effect -> assert expected behaviour.
+#
+# FLOWCHART (Mermaid)
+# ```mermaid
+# flowchart TD
+#     A[Arrange inputs and dependencies] --> B[Execute code under test]
+#     B --> C[Capture result or side effect]
+#     C --> D{Expected behaviour?}
+#     D -->|Yes| E[ test passes ]
+#     D -->|No| F[ test fails with assertion ]
+# ```

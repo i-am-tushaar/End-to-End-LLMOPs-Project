@@ -228,3 +228,26 @@ The unit testing phase is complete when:
 - The status table reflects the latest verified results.
 - The complete project test suite has been run and its outcome recorded separately.
 - The test files, results reports, and updated plan have been committed to Git.
+
+
+## 4. Updated implemented unit-test structure
+
+The current unit tests are grouped by component rather than keeping all test modules directly under `tests/unit/`:
+
+```text
+tests/unit/
+├── config/
+├── core/
+├── guardrails/
+│   ├── conftest.py
+│   ├── test_fixtures.py
+│   ├── test_guardrails_manager.py
+│   ├── input/
+│   ├── intermediate/
+│   └── output/
+├── ingestion/
+├── prompts/
+└── retrieval/
+```
+
+Latest shared execution of `pytest tests/unit -v`: **562 passed in 11.57 seconds**. Guardrails account for 428 of these tests and prompts account for 10. The remaining 124 tests are across config, core, ingestion, and retrieval; separate counts were not available in the shared output.

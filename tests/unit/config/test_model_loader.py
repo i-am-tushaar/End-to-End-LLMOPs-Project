@@ -1,3 +1,28 @@
+"""
+MODULE: test_model_loader.py
+
+PURPOSE:
+Verifies the behaviour of the corresponding application component in isolation.
+
+FUNCTION / FIXTURE DEFINITIONS:
+- test_api_key_manager_loads_keys_from_environment(): Test or fixture function; see its assertions and setup below.
+- test_api_key_manager_raises_error_when_keys_missing(): Test or fixture function; see its assertions and setup below.
+- test_api_key_manager_loads_keys_from_ecs_secret(): Test or fixture function; see its assertions and setup below.
+- test_api_key_manager_handles_invalid_ecs_secret(): Test or fixture function; see its assertions and setup below.
+- test_api_key_manager_get_missing_key(): Test or fixture function; see its assertions and setup below.
+- test_load_google_embeddings_success(): Test or fixture function; see its assertions and setup below.
+- test_load_huggingface_embeddings_success(): Test or fixture function; see its assertions and setup below.
+- test_load_embeddings_unsupported_provider(): Test or fixture function; see its assertions and setup below.
+- test_load_embeddings_missing_provider_config(): Test or fixture function; see its assertions and setup below.
+- test_load_google_llm_success(): Test or fixture function; see its assertions and setup below.
+- test_load_groq_llm_success(): Test or fixture function; see its assertions and setup below.
+- test_load_llm_unsupported_provider(): Test or fixture function; see its assertions and setup below.
+- test_load_llm_missing_provider_config(): Test or fixture function; see its assertions and setup below.
+
+NOTES:
+- This documentation describes the existing tests; it does not change their assertions or expected behaviour.
+- Fixtures, mocks and parametrized cases are described by their names and implementation below.
+"""
 import pytest
 from unittest.mock import MagicMock
 
@@ -328,3 +353,17 @@ def test_load_llm_missing_provider_config(monkeypatch):
         match="Failed to load LLM",
     ):
         loader.load_llm()
+
+#==============================================================================
+# WORKFLOW
+# Arrange test inputs and dependencies -> call the component under test -> inspect returned value or side effect -> assert expected behaviour.
+#
+# FLOWCHART (Mermaid)
+# ```mermaid
+# flowchart TD
+#     A[Arrange inputs and dependencies] --> B[Execute code under test]
+#     B --> C[Capture result or side effect]
+#     C --> D{Expected behaviour?}
+#     D -->|Yes| E[ test passes ]
+#     D -->|No| F[ test fails with assertion ]
+# ```

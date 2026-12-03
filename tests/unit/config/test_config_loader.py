@@ -1,3 +1,20 @@
+"""
+MODULE: test_config_loader.py
+
+PURPOSE:
+Verifies the behaviour of the corresponding application component in isolation.
+
+FUNCTION / FIXTURE DEFINITIONS:
+- test_load_config_success(): Test loading a valid YAML configuration.
+- test_load_config_missing_file(): Test handling of a missing configuration file.
+- test_load_config_empty_file(): Test loading an empty YAML configuration.
+- test_load_config_invalid_yaml(): Test handling of invalid YAML syntax.
+- test_load_config_relative_path(): Test loading configuration using a relative path.
+
+NOTES:
+- This documentation describes the existing tests; it does not change their assertions or expected behaviour.
+- Fixtures, mocks and parametrized cases are described by their names and implementation below.
+"""
 import pytest
 import yaml
 
@@ -108,3 +125,18 @@ def test_load_config_relative_path(tmp_path, monkeypatch):
 
     # Step 5: Verify the loaded configuration.
     assert result == {"app_name": "test_app"}
+
+
+#==============================================================================
+# WORKFLOW
+# Arrange test inputs and dependencies -> call the component under test -> inspect returned value or side effect -> assert expected behaviour.
+#
+# FLOWCHART (Mermaid)
+# ```mermaid
+# flowchart TD
+#     A[Arrange inputs and dependencies] --> B[Execute code under test]
+#     B --> C[Capture result or side effect]
+#     C --> D{Expected behaviour?}
+#     D -->|Yes| E[ test passes ]
+#     D -->|No| F[ test fails with assertion ]
+# ```

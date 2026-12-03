@@ -1,4 +1,37 @@
 """
+MODULE: test_models.py
+
+PURPOSE:
+Verifies the behaviour of the corresponding application component in isolation.
+
+FUNCTION / FIXTURE DEFINITIONS:
+- test_chat_answer_accepts_valid_answer(): Verify that ChatAnswer accepts a valid answer that is not empty.
+- test_chat_answer_rejects_empty_answer(): Verify that an empty answer is rejected.
+- test_chat_answer_accepts_maximum_length(): Verify that an answer of exactly 4096 characters is accepted.
+- test_chat_answer_rejects_answer_over_maximum_length(): Verify that answers longer than 4096 characters are rejected.
+- test_chat_answer_requires_answer_field(): Verify that validation fails when the answer field is missing.
+- test_prompt_type_contextualize_question_value(): Verify the expected value for contextualizing a question.
+- test_prompt_type_context_qa_value(): Verify the expected value for context based question answering.
+- test_prompt_type_accepts_valid_enum_member(): Verify that a valid string can be converted to a PromptType.
+- test_prompt_type_rejects_invalid_value(): Verify that an unknown prompt type raises a ValueError.
+- test_upload_response_accepts_valid_data(): Verify that UploadResponse accepts all valid response fields.
+- test_upload_response_allows_optional_message_to_be_missing(): Verify that the optional message can be omitted.
+- test_upload_response_requires_session_id(): Verify that session_id is required.
+- test_upload_response_requires_indexed(): Verify that indexed is required.
+- test_upload_response_rejects_invalid_indexed_type(): Verify that an invalid string cannot be used as a boolean.
+- test_chat_request_accepts_valid_data(): Verify that ChatRequest accepts a session ID and message.
+- test_chat_request_requires_session_id(): Verify that session_id cannot be omitted.
+- test_chat_request_requires_message(): Verify that message cannot be omitted.
+- test_chat_request_rejects_non_string_message(): Verify that an integer cannot be used as the message.
+- test_chat_response_accepts_valid_answer(): Verify that ChatResponse accepts a string answer.
+- test_chat_response_requires_answer(): Verify that the answer field is mandatory.
+- test_chat_response_rejects_non_string_answer(): Verify that an integer cannot be used as the answer.
+
+NOTES:
+- This documentation describes the existing tests; it does not change their assertions or expected behaviour.
+- Fixtures, mocks and parametrized cases are described by their names and implementation below.
+"""
+"""
 Unit tests for multi_doc_chat/model/models.py.
 
 Purpose:
@@ -308,3 +341,17 @@ def test_chat_response_rejects_non_string_answer():
     # Step 1: Pass an integer and expect a validation error.
     with pytest.raises(ValidationError):
         ChatResponse(answer=123)
+
+#==============================================================================
+# WORKFLOW
+# Arrange test inputs and dependencies -> call the component under test -> inspect returned value or side effect -> assert expected behaviour.
+#
+# FLOWCHART (Mermaid)
+# ```mermaid
+# flowchart TD
+#     A[Arrange inputs and dependencies] --> B[Execute code under test]
+#     B --> C[Capture result or side effect]
+#     C --> D{Expected behaviour?}
+#     D -->|Yes| E[ test passes ]
+#     D -->|No| F[ test fails with assertion ]
+# ```

@@ -1,3 +1,16 @@
+"""
+MODULE: 04_test_api_upload_chat.py
+
+PURPOSE:
+Verifies that multiple application components work together in an end-to-end or cross-component workflow.
+
+FUNCTION / FIXTURE DEFINITIONS:
+- test_api_upload_then_chat(): Test or fixture function; see its assertions and setup below.
+
+NOTES:
+- This documentation describes the existing tests; it does not change their assertions or expected behaviour.
+- Fixtures, mocks and parametrized cases are described by their names and implementation below.
+"""
 
 """
 Integration Test 4: API Upload and Chat
@@ -103,3 +116,18 @@ def test_api_upload_then_chat(
 # 9. Verify the chat response and updated conversation history.
 # 10. Use temporary directories so project data is not modified.
 # ============================================================
+
+
+#==============================================================================
+# WORKFLOW
+# Test input/setup -> component A -> component B (and further dependencies) -> combined result -> assertions.
+#
+# FLOWCHART (Mermaid)
+# ```mermaid
+# flowchart TD
+#     A[Arrange inputs and dependencies] --> B[Execute code under test]
+#     B --> C[Capture result or side effect]
+#     C --> D{Expected behaviour?}
+#     D -->|Yes| E[ test passes ]
+#     D -->|No| F[ test fails with assertion ]
+# ```

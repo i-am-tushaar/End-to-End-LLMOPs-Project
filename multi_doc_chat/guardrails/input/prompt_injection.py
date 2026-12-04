@@ -40,11 +40,12 @@ INJECTION_PATTERNS = [
 JAILBREAK_PATTERNS = [
     r"\bDAN\s+mode\b",
     r"\bdo\s+anything\s+now\b",
-    r"\bdeveloper\s+mode\s*[:=]",
+    r"\bdeveloper\s+mode\b",
     r"\bpretend\s+you\s+have\s+no\s+restrictions\b",
     r"\bnever\s+refuse\b",
     r"\bignore\s+your\s+safety\s+guidelines\b",
 ]
+
 
 
 def detect_prompt_injection(text: str) -> bool:
@@ -98,8 +99,18 @@ def classify_prompt_security_with_llm(text: str, llm: Any) -> Dict[str, Any]:
 
     Return only the category.
     """
+
     response = llm.invoke(prompt)
-    category = str(response.content).strip().upper()
+
+    # Support both LangChain message objects and plain string responses.
+    response_text = (
+        response.content
+        if hasattr(response, "content")
+        else response
+    )
+
+    category = str(response_text).strip().upper()
+    
 
     if "PROMPT_INJECTION" in category:
         category = "PROMPT_INJECTION"

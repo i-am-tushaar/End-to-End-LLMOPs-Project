@@ -168,6 +168,11 @@ def _extract_json_response(llm_response: Any) -> Dict[str, Any]:
         match = re.search(r"\{.*\}", content, flags=re.DOTALL)
 
         if not match:
+            print("\n========== INVALID SCOPE LLM RESPONSE ==========")
+            print("Response type:", type(llm_response).__name__)
+            print("Response content:", repr(content))
+            print("================================================\n")
+
             raise ValueError("LLM did not return a valid JSON object.")
 
         try:

@@ -150,17 +150,11 @@ def test_upload_successfully_creates_session(monkeypatch):
             assert use_session_dirs is True
 
         def built_retriver(
-            self,
-            uploaded_files,
-            search_type,
-            fetch_k,
-            lambda_mult,
-        ):
+            self,uploaded_files,search_type):
+
             # Verify that the API passes the expected retrieval settings.
             assert len(uploaded_files) == 1
-            assert search_type == "mmr"
-            assert fetch_k == 20
-            assert lambda_mult == 0.5
+            assert search_type == "similarity"
 
             # Verify that the uploaded file can be read.
             assert uploaded_files[0].name == "notes.txt"
@@ -174,15 +168,12 @@ def test_upload_successfully_creates_session(monkeypatch):
     )
 
     # Send a file to the upload endpoint.
-    response = client.post(
-        "/upload",
-        files=[
-            (
-                "files",
-                ("notes.txt", b"Sample document", "text/plain"),
-            )
+    response = client.post("/upload",files=[("files",("notes.txt", b"Sample document", "text/plain"),)
         ],
     )
+
+    print("UPLOAD RESPONSE:", response.status_code)
+    print("UPLOAD ERROR:", response.text)
 
     # Verify the API response.
     assert response.status_code == 200
@@ -191,7 +182,7 @@ def test_upload_successfully_creates_session(monkeypatch):
 
     assert data["session_id"] == "test-session-123"
     assert data["indexed"] is True
-    assert data["message"] == "Indexing complete with MMR"
+    assert data["message"] == "Indexing complete with similarity search"
 
     # Verify that the API initialized an empty chat history.
     assert main.SESSIONS["test-session-123"] == []
@@ -389,14 +380,10 @@ def test_chat_success_saves_answer_and_history(monkeypatch):
             self,
             index_path,
             search_type,
-            fetch_k,
-            lambda_mult,
         ):
             # Verify that the API uses the expected retrieval settings.
             assert index_path == f"faiss_index/{session_id}"
-            assert search_type == "mmr"
-            assert fetch_k == 20
-            assert lambda_mult == 0.5
+            assert search_type == "similarity"
 
         def invoke(self, message, chat_history):
             # Confirm that the user's current question reaches RAG.
@@ -418,13 +405,10 @@ def test_chat_success_saves_answer_and_history(monkeypatch):
     )
 
     # Send a valid chat request.
-    response = client.post(
-        "/chat",
-        json={
-            "session_id": session_id,
-            "message": "Summarize the document",
-        },
-    )
+    response = client.post("/chat",json={"session_id": session_id,"message": "Summarize the document",},)
+
+    print("CHAT RESPONSE:", response.status_code)
+    print("CHAT ERROR:", response.text)
 
     # Verify the successful HTTP response and answer.
     assert response.status_code == 200

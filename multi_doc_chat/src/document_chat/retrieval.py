@@ -355,7 +355,14 @@ class ConversationalRAG:
         # 3. Retrieve candidate documents from FAISS.
         candidate_documents = self.retriever.invoke(standalone_question)
 
-        print(f"\nFAISS retrieved {len(candidate_documents)} candidate documents.")
+        print("\n========== FAISS CANDIDATES BEFORE RERANKING ==========")
+
+        for i, doc in enumerate(candidate_documents, start=1):
+            print(f"\nCandidate: {i}")
+            print("Page:", doc.metadata.get("page"))
+            print("Content:", doc.page_content[:500])
+
+        print("=======================================================\n")
 
         # 4. Rerank candidates using Cross-Encoder.
         documents = self._rerank_documents(

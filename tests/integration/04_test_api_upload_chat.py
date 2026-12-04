@@ -82,12 +82,21 @@ def test_api_upload_then_chat(
         },
     )
 
-    # Step 8: Verify that the chat endpoint succeeds.
+    # Step 8: Verify that the chat endpoint returns a meaningful RAG answer.
     assert chat_response.status_code == 200
 
     chat_data = chat_response.json()
-    assert isinstance(chat_data["answer"], str)
-    assert chat_data["answer"].strip()
+    answer = chat_data["answer"]
+
+    assert isinstance(answer, str)
+    assert answer.strip()
+
+    # Verify that the answer contains information from the uploaded document.
+    assert "competitive examinations" in answer.lower()
+
+    # Ensure the answer is not a guardrail fallback or evaluation error.
+    assert "could not be completed" not in answer.lower()
+    assert "unable to answer" not in answer.lower()
 
     # Step 9: Verify that the conversation history was updated.
     history = main.SESSIONS[session_id]

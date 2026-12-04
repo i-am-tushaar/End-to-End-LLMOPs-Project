@@ -138,7 +138,10 @@ def evaluate_context_with_llm(
     """
 
     response = llm.invoke(prompt)
-    content = str(response.content).strip()
+
+    response_text = (response.content if hasattr(response, "content") else response)
+
+    content = str(response_text).strip()
 
     import json
 

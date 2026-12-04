@@ -201,10 +201,8 @@ class GuardrailsManager:
         )
 
         if not document_result["passed"]:
-            blocked = [
-                result for result in document_result["results"]
-                if not result["passed"]
-            ]
+            blocked = [result for result in document_result.get("results", [])
+                if not result.get("passed", False)]
 
             print("\n========== DOCUMENT SAFETY FAILURE ==========")
 
@@ -234,6 +232,7 @@ class GuardrailsManager:
         scope_result = None
         scope_response = None
 
+
         if self.llm is not None:
             try:
                 scope_result = classify_scope(
@@ -245,20 +244,26 @@ class GuardrailsManager:
                 scope_response = get_scope_response(scope_result)
 
             except Exception as error:
-                traceback.print_exc()
+                print("\n========== SCOPE VALIDATION ERROR ==========")
+                print("Error type:", type(error).__name__)
+                print("Error details:", repr(error))
+                print("============================================\n")
+                
                 return {
                     "passed": False,
                     "stage": "intermediate",
                     "reason": (
-                        "Scope validation could not be completed. "
-                        "Please try again."
+                        "Scope validation is temporarily unavailable. "
+                        "Please try again shortly."
                     ),
                     "scope": {
                         "category": "VALIDATION_ERROR",
-                        "error_type": type(error).__name__,
+                        "reason": str(error),
                     },
                     "document_safety": document_result,
                 }
+
+
 
             if scope_result["category"] == "OUT_OF_SCOPE":
                 return {

@@ -600,7 +600,7 @@ def test_check_context_quality_similarity_fails():
 
     assert result["passed"] is False
     assert result["similarity_check"]["passed"] is False
-    assert result["reason"] == "Context failed one or more quality checks."
+    assert result["reason"] == "Retrieved context is not sufficiently relevant or complete."
 
 
 def test_check_context_quality_llm_passes(

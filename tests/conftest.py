@@ -87,7 +87,59 @@ class _StubLLM(RunnableLambda):
     """A lightweight LLM stub compatible with LangChain LCEL."""
 
     def __init__(self):
-        super().__init__(lambda prompt: "stubbed answer")
+        def generate_response(prompt):
+            prompt_text = (
+                prompt.to_string()
+                if hasattr(prompt, "to_string")
+                else str(prompt)
+            )
+
+            # 1. Scope validation
+            if "CLASSIFICATION CATEGORIES:" in prompt_text:
+                return json.dumps({
+                    "category": "IN_SCOPE",
+                    "in_scope_parts": [
+                        "What does Lakshya AI help students do?"
+                    ],
+                    "out_of_scope_parts": [],
+                    "reason": (
+                        "The question relates to the uploaded document."
+                    ),
+                    "confidence": 0.98,
+                })
+
+            # 2. Context quality validation
+            if "Return exactly one JSON object:" in prompt_text:
+                return json.dumps({
+                    "relevant": True,
+                    "sufficient": True,
+                    "reason": (
+                        "The retrieved context directly answers the question."
+                    ),
+                })
+
+            # 3. Hallucination evaluation
+            if "evidence-based hallucination evaluator" in prompt_text:
+                return json.dumps({
+                    "status": "SUPPORTED",
+                    "supported_claims": [
+                        "Lakshya AI helps students prepare for competitive examinations."
+                    ],
+                    "unsupported_claims": [],
+                    "explanation": (
+                        "The generated answer is supported by retrieved context."
+                    ),
+                    "confidence": 0.98,
+                })
+
+            # 4. Normal RAG answer generation
+            return (
+                "Lakshya AI helps students prepare for "
+                "competitive examinations."
+            )
+
+        super().__init__(generate_response)
+
 
 
 @pytest.fixture

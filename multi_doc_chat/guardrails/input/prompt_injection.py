@@ -1,28 +1,53 @@
+
 """
-Module: Prompt Injection and Jailbreak Detection
+Module: prompt_injection.py
 
-Purpose: Detect malicious instructions in user inputs and retrieved documents.
+Purpose:
+    Detects prompt-injection and jailbreak attempts in user inputs
+    and retrieved documents using rule-based, ML-based, and LLM-based checks.
 
-Detection Approaches:
-- Rule-based: Uses predefined regex patterns.
-- ML-based: Uses the Hugging Face DeBERTa classifier for prompt injection.
-- LLM-based: Uses Groq to classify SAFE, PROMPT_INJECTION, and JAILBREAK.
+Function Definitions:
+    detect_prompt_injection(text):
+        Detects injection attempts using predefined regex patterns.
 
-Main Functions:
-- detect_prompt_injection(): Detects injection using patterns.
-- detect_jailbreak(): Detects jailbreak attempts using patterns.
-- classify_prompt_with_ml(): Detects injection using Hugging Face.
-- classify_prompt_security_with_llm(): Classifies attacks using Groq.
-- check_prompt_security(): Combines available security checks.
-- check_prompt_safety(): Provides a simple pass/fail result.
-- check_retrieved_content(): Checks retrieved text using patterns.
+    detect_jailbreak(text):
+        Detects jailbreak attempts using predefined regex patterns.
 
-Pipeline Position: User-input validation and retrieved-document inspection.
+    _load_ml_classifier():
+        Loads and caches the Hugging Face DeBERTa classifier.
+
+    classify_prompt_with_ml(text):
+        Uses the local Hugging Face model to classify prompt injection.
+
+    classify_prompt_security_with_llm(text, llm):
+        Uses the supplied Groq LLM to classify text as SAFE,
+        PROMPT_INJECTION, or JAILBREAK.
+
+    check_prompt_security(user_input, llm, use_ml):
+        Coordinates rule-based, optional ML, and optional Groq checks.
+
+    classify_prompt_with_llm(text, llm):
+        Backward-compatible wrapper returning a boolean attack result.
+
+    check_prompt_safety(user_input, llm):
+        Returns a simple pass/fail status and reason.
+
+    check_retrieved_content(document_content):
+        Checks retrieved documents using rule-based patterns only.
+
+Workflow:
+    User Input -> Rules -> Optional ML -> Optional Groq -> Allow/Block.
+    Retrieved Documents -> Rules -> Allow/Block.
+
+Important Notes:
+    - Rule-based checks always run first.
+    - ML runs only when use_ml=True.
+    - Groq runs only when an LLM instance is supplied.
+    - The Hugging Face classifier is cached and reused.
+    - Retrieved-document checks use regex patterns only.
+    - ML and Groq errors return CHECK_ERROR.
+    - Detection is limited to configured patterns and classifier decisions.
 """
-
-
-
-"""Prompt injection and jailbreak detection for user inputs and retrieved documents."""
 
 import re
 from functools import lru_cache
@@ -47,24 +72,28 @@ JAILBREAK_PATTERNS = [
 ]
 
 
-
 def detect_prompt_injection(text: str) -> bool:
-    """Detect common prompt injection patterns in text."""
+    """Detect prompt injection using predefined regex patterns."""
+
     if not isinstance(text, str):
         return False
+
     return any(re.search(p, text, re.IGNORECASE) for p in INJECTION_PATTERNS)
 
 
 def detect_jailbreak(text: str) -> bool:
-    """Detect common jailbreak attempts in text."""
+    """Detect jailbreak attempts using predefined regex patterns."""
+
     if not isinstance(text, str):
         return False
+
     return any(re.search(p, text, re.IGNORECASE) for p in JAILBREAK_PATTERNS)
 
 
 @lru_cache(maxsize=1)
 def _load_ml_classifier():
-    """Load and cache the free Hugging Face prompt injection classifier."""
+    """Load and cache the Hugging Face prompt-injection classifier."""
+
     from transformers import pipeline
 
     return pipeline(
@@ -76,16 +105,19 @@ def _load_ml_classifier():
 
 def classify_prompt_with_ml(text: str) -> Dict[str, Any]:
     """Classify text using the local Hugging Face model."""
+
     result = _load_ml_classifier()(text)[0]
     label = result["label"].upper()
     score = float(result["score"])
 
     detected = "INJECTION" in label and score >= 0.80
+
     return {"is_attack": detected, "label": label, "confidence": score}
 
 
 def classify_prompt_security_with_llm(text: str, llm: Any) -> Dict[str, Any]:
-    """Use the Groq LLM to classify prompt injection and jailbreak attempts."""
+    """Classify text using the supplied Groq LLM."""
+
     prompt = f"""
     Classify this text as exactly one category:
     SAFE, PROMPT_INJECTION, or JAILBREAK.
@@ -102,15 +134,11 @@ def classify_prompt_security_with_llm(text: str, llm: Any) -> Dict[str, Any]:
 
     response = llm.invoke(prompt)
 
-    # Support both LangChain message objects and plain string responses.
     response_text = (
-        response.content
-        if hasattr(response, "content")
-        else response
+        response.content if hasattr(response, "content") else response
     )
 
     category = str(response_text).strip().upper()
-    
 
     if "PROMPT_INJECTION" in category:
         category = "PROMPT_INJECTION"
@@ -130,7 +158,8 @@ def check_prompt_security(
     llm: Any = None,
     use_ml: bool = False,
 ) -> Dict[str, Any]:
-    """Combine rule-based, optional ML, and optional Groq security checks."""
+    """Coordinate rule-based, ML-based, and LLM-based security checks."""
+
     if not isinstance(user_input, str) or not user_input.strip():
         return {
             "passed": False,
@@ -152,9 +181,11 @@ def check_prompt_security(
     if category == "SAFE" and use_ml:
         try:
             ml_result = classify_prompt_with_ml(user_input)
+
             if ml_result["is_attack"]:
                 category = "PROMPT_INJECTION"
                 detected_by.append("huggingface")
+
         except Exception as exc:
             return {
                 "passed": False,
@@ -166,9 +197,11 @@ def check_prompt_security(
     if category == "SAFE" and llm is not None:
         try:
             llm_result = classify_prompt_security_with_llm(user_input, llm)
+
             if llm_result["is_attack"]:
                 category = llm_result["category"]
                 detected_by.append("groq")
+
         except Exception as exc:
             return {
                 "passed": False,
@@ -180,13 +213,18 @@ def check_prompt_security(
     return {
         "passed": category == "SAFE",
         "category": category,
-        "reason": "No attack detected." if category == "SAFE" else "Malicious instruction detected.",
+        "reason": (
+            "No attack detected."
+            if category == "SAFE"
+            else "Malicious instruction detected."
+        ),
         "detected_by": detected_by,
     }
 
 
 def classify_prompt_with_llm(text: str, llm: Any) -> bool:
-    """Backward-compatible wrapper returning True when an attack is detected."""
+    """Backward-compatible wrapper returning the attack status."""
+
     return classify_prompt_security_with_llm(text, llm)["is_attack"]
 
 
@@ -194,13 +232,16 @@ def check_prompt_safety(
     user_input: str,
     llm: Any = None,
 ) -> Tuple[bool, str]:
-    """Return a simple pass/fail result for user-input security."""
+    """Return a simple pass/fail result and reason."""
+
     result = check_prompt_security(user_input, llm=llm)
+
     return result["passed"], result["reason"]
 
 
 def check_retrieved_content(document_content: str) -> Tuple[bool, str]:
-    """Check retrieved document text for prompt injection and jailbreak patterns."""
+    """Check retrieved document text using rule-based detection."""
+
     if detect_prompt_injection(document_content):
         return False, "Prompt injection detected in retrieved content."
 
@@ -210,154 +251,73 @@ def check_retrieved_content(document_content: str) -> Tuple[bool, str]:
     return True, "No rule-based attack patterns detected."
 
 
-# =============================================================================
-# PROMPT INJECTION & JAILBREAK DETECTION - WORKFLOW & FLOWCHART
-# =============================================================================
+# WORKFLOW:
 #
-# NUMBERED WORKFLOW:
-#
-# 1. The module receives text from either user input or retrieved documents.
-#
-# 2. detect_prompt_injection() checks the text against predefined regular
-#    expression patterns in INJECTION_PATTERNS.
-#
-# 3. detect_jailbreak() checks the text against predefined jailbreak patterns
-#    in JAILBREAK_PATTERNS.
-#
-# 4. Both rule-based functions perform case-insensitive pattern matching.
-#    If the input is not a string, they return False.
-#
-# 5. check_prompt_security() coordinates the security checks. It first
-#    verifies that the input is a non-empty string.
-#
-# 6. If the input is invalid, it returns INVALID_INPUT and stops further checks.
-#
-# 7. If a rule-based injection or jailbreak pattern is detected, the
-#    corresponding category is assigned and the detection source is recorded
-#    as "rules".
-#
-# 8. If the rule-based checks pass and use_ml=True, the function calls
-#    classify_prompt_with_ml().
-#
-# 9. classify_prompt_with_ml() uses the cached Hugging Face DeBERTa model
-#    protectai/deberta-v3-base-prompt-injection-v2 to classify the text.
-#    An injection is detected when the label contains "INJECTION" and
-#    confidence is at least 0.80.
-#
-# 10. If the ML classifier detects an attack, the category becomes
-#     PROMPT_INJECTION and "huggingface" is added to detected_by.
-#
-# 11. If the ML check raises an exception, the function returns CHECK_ERROR
-#     and marks the security check as failed.
-#
-# 12. If previous checks pass and an LLM instance is supplied,
-#     classify_prompt_security_with_llm() sends the text to Groq for
-#     classification as SAFE, PROMPT_INJECTION, or JAILBREAK.
-#
-# 13. The Groq response is normalized into one of the three categories.
-#     If an attack is detected, the category and detection source are updated.
-#
-# 14. If the Groq check raises an exception, the function returns CHECK_ERROR
-#     and marks the security check as failed.
-#
-# 15. check_prompt_security() returns the final result containing:
-#     passed, category, reason, and detected_by.
-#
-# 16. check_prompt_safety() provides a simpler interface by returning
-#     only the pass/fail status and reason.
-#
-# 17. check_retrieved_content() checks retrieved document text using
-#     rule-based injection and jailbreak patterns. It does not run ML
-#     or Groq classification.
-#
-# 18. classify_prompt_with_llm() provides a backward-compatible wrapper
-#     that returns True when the Groq classifier detects an attack.
-#
+# 1. check_prompt_security() receives user input.
+# 2. Rule-based functions check injection and jailbreak patterns.
+# 3. If use_ml=True, classify_prompt_with_ml() checks safe inputs.
+# 4. If an LLM is supplied, Groq checks inputs that passed earlier checks.
+# 5. The final result contains passed, category, reason, and detected_by.
+# 6. check_prompt_safety() provides a simple pass/fail response.
+# 7. Retrieved documents are checked separately by check_retrieved_content().
+
+
 # IMPORTANT NOTES:
 #
 # - Rule-based checks run before optional ML and Groq checks.
-# - ML runs only when use_ml=True and rule-based checks find no attack.
-# - Groq runs only when an LLM is supplied and earlier checks find no attack.
-# - ML and Groq errors result in CHECK_ERROR, which fails the security check.
-# - The Hugging Face classifier is cached using lru_cache(maxsize=1).
+# - ML and Groq checks run only if previous checks find no attack.
+# - ML and Groq exceptions return CHECK_ERROR.
+# - The Hugging Face model is cached using lru_cache(maxsize=1).
 # - Retrieved-document checking is rule-based only.
-# - This module detects configured patterns and classifier decisions.
-#   It does not guarantee detection of every possible attack.
+
+
+# FLOWCHART:
 #
-# ASCII FLOWCHART:
+#             User Input
+#                 |
+#                 v
+#       check_prompt_security()
+#                 |
+#                 v
+#          Rule-Based Checks
+#                 |
+#          +------+------+
+#          |             |
+#        Attack         Safe
+#          |             |
+#        BLOCK           v
+#                   ML Enabled?
+#                      |
+#                 +----+----+
+#                 |         |
+#                Yes        No
+#                 |         |
+#                 v         |
+#           Hugging Face    |
+#                 |         |
+#              Attack?      |
+#                 |         |
+#                 v         v
+#               BLOCK   Groq Available?
+#                           |
+#                      +----+----+
+#                      |         |
+#                     Yes        No
+#                      |         |
+#                      v         v
+#                    Groq      ALLOW
+#                      |
+#                Classification
+#                      |
+#                 Allow / Block
 #
-#                    User Input / Retrieved Text
-#                              |
-#                              v
-#                    check_prompt_security()
-#                              |
-#                              v
-#                       Input Validation
-#                              |
-#                    +---------+---------+
-#                    |                   |
-#                 Invalid               Valid
-#                    |                   |
-#                    v                   v
-#              INVALID_INPUT       Rule-Based Checks
-#                                      |
-#                          +-----------+-----------+
-#                          |                       |
-#                   Injection/Jailbreak          No Attack
-#                          |                       |
-#                          v                       v
-#                        BLOCK                 use_ml=True?
-#                                                  |
-#                                      +-----------+-----------+
-#                                      |                       |
-#                                     No                      Yes
-#                                      |                       |
-#                                      |                       v
-#                                      |              Hugging Face DeBERTa
-#                                      |                       |
-#                                      |              +--------+--------+
-#                                      |              |                 |
-#                                      |           Attack             Safe
-#                                      |              |                 |
-#                                      |              v                 v
-#                                      |            BLOCK           Groq Available?
-#                                      |                                |
-#                                      |                     +----------+----------+
-#                                      |                     |                     |
-#                                      |                    No                    Yes
-#                                      |                     |                     |
-#                                      |                     |                     v
-#                                      |                     |              Groq Classification
-#                                      |                     |                     |
-#                                      |                     |            +--------+--------+
-#                                      |                     |            |        |       |
-#                                      |                     |       Injection Jailbreak Safe
-#                                      |                     |            |        |       |
-#                                      |                     |            +----+---+       |
-#                                      |                     |                 |           |
-#                                      |                     v                 v           v
-#                                      |                   ALLOW              BLOCK       ALLOW
-#                                      |
-#                         Any ML or Groq Exception
-#                                      |
-#                                      v
-#                                  CHECK_ERROR
-#
-# RETRIEVED DOCUMENT CHECK:
-#
-#                  Retrieved Document Text
-#                              |
-#                              v
-#                    check_retrieved_content()
-#                              |
-#                              v
-#                       Rule-Based Checks
-#                              |
-#                    +---------+---------+
-#                    |                   |
-#                 Attack              No Attack
-#                    |                   |
-#                    v                   v
-#                  BLOCK                ALLOW
-#
-# =============================================================================
+# Retrieved Documents:
+#   Document Text
+#        |
+#        v
+#   check_retrieved_content()
+#        |
+#        v
+#   Regex Checks
+#        |
+#   Allow / Block

@@ -1,287 +1,197 @@
 
-"""
-Module: pii_filtering.py
-
+r"""
 Purpose:
-    Detect and redact Personally Identifiable Information (PII) from
-    retrieved documents before they are passed to the LLM.
+Detect and redact PII from retrieved documents before LLM generation.
 
-Detection Approaches:
-    1. Rule-based: Regular expressions detect emails, phone numbers,
-       Aadhaar numbers, PAN numbers, and credit card numbers.
-    2. ML-based: Optional spaCy NER detects personal names and locations.
-    3. Redaction: Replaces detected PII with category-based placeholders.
+Detection Approach:
+1. Rule-based: Regex detects emails, Indian phone numbers, Aadhaar, PAN, and credit cards.
+2. ML-based: Optional spaCy NER detects personal names and locations.
+3. Redaction: Replaces detected values with category-based placeholders.
 
-Main Functions:
-    detect_pii()          - Detects PII in text.
-    redact_pii()          - Redacts detected PII.
-    filter_document_pii() - Filters PII from one document.
-    filter_documents_pii()- Filters PII from multiple documents.
+Function Definitions:
+- _load_ner_model(): Loads and caches the optional spaCy model.
+- _detect_pii_with_ner(): Detects names and locations.
+- detect_pii(): Combines regex and NER detection.
+- redact_pii(): Replaces detected PII.
+- filter_document_pii(): Filters one document.
+- filter_documents_pii(): Filters multiple documents.
+
+Workflow:
+1. Receive retrieved documents.
+2. Detect PII using regex and optional spaCy.
+3. Remove overlapping detections.
+4. Replace sensitive values with placeholders.
+5. Return filtered documents and detection details.
+
+Important Notes:
+- Regex detection works without spaCy.
+- spaCy requires the en_core_web_sm model.
+- Presidio integration is not implemented.
+- Original LangChain documents are copied before modification.
 
 Pipeline Position:
-    Document Retrieval -> Document Safety -> Context Validation
-    -> PII Filtering -> LLM Generation
+Retrieval -> Document Safety -> Context Validation -> PII Filtering -> LLM
 
-Note:
-    spaCy NER is optional. Regex-based detection works without spaCy.
-    The spaCy model en_core_web_sm must be installed for NER detection.
-    Presidio integration is not implemented in this module.
+Flow:
+Retrieved Documents
+        |
+        v
+filter_documents_pii()
+        |
+        v
+filter_document_pii()
+        |
+        v
+    redact_pii()
+        |
+        v
+    detect_pii()
+      /     \
+   Regex   spaCy
+      \     /
+        v
+ Remove Overlaps
+        |
+        v
+ Replace with Placeholders
+        |
+        v
+ Return Filtered Documents
 """
 
-import re
 import logging
+import re
 from functools import lru_cache
 from typing import Any
 
 logger = logging.getLogger(__name__)
 
-
-# ---------------------------------------------------------
-# 1. PII PATTERNS
-# ---------------------------------------------------------
-
 PII_PATTERNS = {
-    "EMAIL": re.compile(
-        r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"
-    ),
-
-    "PHONE": re.compile(
-        r"(?<!\d)(?:\+91[\s-]?)?[6-9]\d{9}(?!\d)"
-    ),
-
-    "AADHAAR": re.compile(
-        r"(?<!\d)\d{4}[\s-]?\d{4}[\s-]?\d{4}(?!\d)"
-    ),
-
-    "PAN": re.compile(
-        r"\b[A-Z]{5}\d{4}[A-Z]\b",
-        re.IGNORECASE
-    ),
-
-    "CREDIT_CARD": re.compile(
-        r"(?<!\d)(?:\d[ -]?){13,19}(?!\d)"
-    ),
+    "EMAIL": re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"),
+    "PHONE": re.compile(r"(?<!\d)(?:\+91[\s-]?)?[6-9]\d{9}(?!\d)"),
+    "AADHAAR": re.compile(r"(?<!\d)\d{4}[\s-]?\d{4}[\s-]?\d{4}(?!\d)"),
+    "PAN": re.compile(r"\b[A-Z]{5}\d{4}[A-Z]\b", re.IGNORECASE),
+    "CREDIT_CARD": re.compile(r"(?<!\d)(?:\d[ -]?){13,19}(?!\d)"),
 }
 
 
-# ---------------------------------------------------------
-# 2. OPTIONAL SPACY NER MODEL
-# ---------------------------------------------------------
-
 @lru_cache(maxsize=1)
 def _load_ner_model():
-    """
-    Load the spaCy English NER model once and reuse it.
-
-    Returns:
-        Loaded spaCy model, or None if spaCy/model is unavailable.
-    """
+    """Load and cache the optional spaCy NER model."""
     try:
         import spacy
-
         return spacy.load("en_core_web_sm")
-
     except (ImportError, OSError) as exc:
-        logger.warning(
-            "spaCy NER is unavailable. Using regex detection only: %s",
-            type(exc).__name__
-        )
+        logger.warning("spaCy unavailable; using regex only: %s", type(exc).__name__)
         return None
 
 
 def _detect_pii_with_ner(text: str) -> list[dict]:
-    """
-    Detect personal names and locations using spaCy NER.
-
-    Detection Approach:
-        ML-based Named Entity Recognition using spaCy.
-
-    Args:
-        text: Text to analyze.
-
-    Returns:
-        List of detected entities with their positions and categories.
-    """
+    """Detect personal names and locations using spaCy NER."""
     nlp = _load_ner_model()
-
     if nlp is None:
         return []
 
-    doc = nlp(text)
-    detected_entities = []
+    entities = []
+    mapping = {"PERSON": "PERSON", "GPE": "LOCATION", "LOC": "LOCATION"}
 
-    entity_mapping = {
-        "PERSON": "PERSON",
-        "GPE": "LOCATION",
-        "LOC": "LOCATION",
-    }
+    for entity in nlp(text).ents:
+        category = mapping.get(entity.label_)
+        if not category:
+            continue
 
-    for entity in doc.ents:
-        category = entity_mapping.get(entity.label_)
+        value, start, end = entity.text, entity.start_char, entity.end_char
 
-        if category:
-            value = entity.text
-            start = entity.start_char
-            end = entity.end_char
+        if category == "PERSON":
+            prefix = re.match(
+                r"(?i)^(?:customer|client|user|employee|patient|name)\s*[:\-]?\s+",
+                value,
+            )
+            if prefix:
+                start += prefix.end()
+                value = value[prefix.end():]
 
-            # Remove descriptive prefixes from detected person names.
-            if category == "PERSON":
-                prefix_pattern = (
-                    r"(?i)^(?:customer|client|user|employee|"
-                    r"patient|name)\s*[:\-]?\s+"
-                )
+        if value.strip():
+            entities.append({
+                "type": category,
+                "value": value,
+                "start": start,
+                "end": end,
+                "detected_by": "NER",
+            })
 
-                prefix_match = re.match(prefix_pattern, value)
+    return entities
 
-                if prefix_match:
-                    prefix_length = prefix_match.end()
-                    value = value[prefix_length:]
-                    start += prefix_length
-
-            if value.strip():
-                detected_entities.append({
-                    "type": category,
-                    "value": value,
-                    "start": start,
-                    "end": end,
-                    "detected_by": "NER",
-                })
-
-    return detected_entities
-
-
-
-# ---------------------------------------------------------
-# 3. DETECT PII
-# ---------------------------------------------------------
 
 def detect_pii(text: str, use_ner: bool = True) -> list[dict]:
-    """
-    Detect PII using regex patterns and optional spaCy NER.
-
-    Args:
-        text: Text in which PII should be detected.
-        use_ner: Whether to enable optional spaCy NER detection.
-
-    Returns:
-        List of detected PII entities with positions and categories.
-    """
+    """Detect PII using regex and optional spaCy NER."""
     if not isinstance(text, str) or not text.strip():
         return []
 
-    detected_entities = []
+    entities = [
+        {
+            "type": category,
+            "value": match.group(),
+            "start": match.start(),
+            "end": match.end(),
+            "detected_by": "REGEX",
+        }
+        for category, pattern in PII_PATTERNS.items()
+        for match in pattern.finditer(text)
+    ]
 
-    # Rule-based detection
-    for category, pattern in PII_PATTERNS.items():
-        for match in pattern.finditer(text):
-            detected_entities.append({
-                "type": category,
-                "value": match.group(),
-                "start": match.start(),
-                "end": match.end(),
-                "detected_by": "REGEX",
-            })
-
-    # ML-based detection
     if use_ner:
-        detected_entities.extend(_detect_pii_with_ner(text))
+        entities.extend(_detect_pii_with_ner(text))
 
-    # Remove overlapping detections.
-    # Regex matches take priority over NER matches.
-    detected_entities.sort(
-        key=lambda item: (
-            item["start"],
-            0 if item["detected_by"] == "REGEX" else 1,
-            -(item["end"] - item["start"]),
-        )
-    )
+    entities.sort(key=lambda item: (
+        item["start"],
+        0 if item["detected_by"] == "REGEX" else 1,
+        -(item["end"] - item["start"]),
+    ))
 
-    filtered_entities = []
-    last_end = -1
-
-    for entity in detected_entities:
+    filtered, last_end = [], -1
+    for entity in entities:
         if entity["start"] >= last_end:
-            filtered_entities.append(entity)
+            filtered.append(entity)
             last_end = entity["end"]
 
-    return filtered_entities
+    return filtered
 
-
-# ---------------------------------------------------------
-# 4. REDACT PII
-# ---------------------------------------------------------
 
 def redact_pii(text: str, use_ner: bool = True) -> dict:
-    """
-    Replace detected PII with category-based placeholders.
-
-    Args:
-        text: Original text containing possible PII.
-        use_ner: Whether to enable optional spaCy NER.
-
-    Returns:
-        Dictionary containing redacted text and detection details.
-    """
+    """Replace detected PII with category-based placeholders."""
     if not isinstance(text, str):
         raise TypeError("Text must be a string.")
 
-    entities = detect_pii(text, use_ner=use_ner)
+    entities = detect_pii(text, use_ner)
+    redacted = text
 
-    redacted_text = text
-
-    # Replace from right to left to preserve original positions.
     for entity in reversed(entities):
-        start = entity["start"]
-        end = entity["end"]
-        placeholder = f"[{entity['type']}]"
-
-        redacted_text = (
-            redacted_text[:start]
-            + placeholder
-            + redacted_text[end:]
-        )
+        start, end = entity["start"], entity["end"]
+        redacted = redacted[:start] + f"[{entity['type']}]" + redacted[end:]
 
     return {
-        "redacted_text": redacted_text,
+        "redacted_text": redacted,
         "detected_pii": entities,
         "pii_count": len(entities),
         "pii_found": bool(entities),
     }
 
 
-# ---------------------------------------------------------
-# 5. FILTER ONE DOCUMENT
-# ---------------------------------------------------------
+def filter_document_pii(document: Any, use_ner: bool = True) -> dict:
+    """Filter PII from a string or LangChain Document."""
+    is_document = hasattr(document, "page_content")
 
-def filter_document_pii(
-    document: Any,
-    use_ner: bool = True
-) -> dict:
-    """
-    Detect and redact PII from a string or LangChain Document.
-
-    Args:
-        document: String or LangChain Document containing page_content.
-        use_ner: Whether to enable optional spaCy NER.
-
-    Returns:
-        Dictionary containing the filtered document and PII details.
-        Original document metadata is preserved when possible.
-    """
-    is_langchain_document = hasattr(document, "page_content")
-
-    if is_langchain_document:
-        original_content = document.page_content
+    if is_document:
+        content = document.page_content
     elif isinstance(document, str):
-        original_content = document
+        content = document
     else:
-        raise TypeError(
-            "Document must be a string or have a page_content attribute."
-        )
+        raise TypeError("Document must be a string or have a page_content attribute.")
 
-    result = redact_pii(original_content, use_ner=use_ner)
+    result = redact_pii(content, use_ner)
 
-    if is_langchain_document:
+    if is_document:
         filtered_document = document.model_copy(deep=True)
         filtered_document.page_content = result["redacted_text"]
     else:
@@ -295,122 +205,16 @@ def filter_document_pii(
     }
 
 
-# ---------------------------------------------------------
-# 6. FILTER MULTIPLE DOCUMENTS
-# ---------------------------------------------------------
-
-def filter_documents_pii(
-    documents: list,
-    use_ner: bool = True
-) -> dict:
-    """
-    Detect and redact PII from multiple retrieved documents.
-
-    Args:
-        documents: List of strings or LangChain Documents.
-        use_ner: Whether to enable optional spaCy NER.
-
-    Returns:
-        Dictionary containing filtered documents and summary counts.
-    """
-    filtered_documents = []
-    total_pii_detected = 0
-    document_results = []
-
-    for document in documents:
-        result = filter_document_pii(
-            document,
-            use_ner=use_ner
-        )
-
-        filtered_documents.append(result["document"])
-        document_results.append(result)
-
-        total_pii_detected += result["pii_count"]
+def filter_documents_pii(documents: list, use_ner: bool = True) -> dict:
+    """Filter PII from multiple documents and return summary counts."""
+    results = [
+        filter_document_pii(document, use_ner)
+        for document in documents
+    ]
 
     return {
-        "documents": filtered_documents,
-        "document_results": document_results,
+        "documents": [result["document"] for result in results],
+        "document_results": results,
         "total_documents": len(documents),
-        "total_pii_detected": total_pii_detected,
+        "total_pii_detected": sum(result["pii_count"] for result in results),
     }
-
-
-# =============================================================================
-# PII FILTERING - WORKFLOW & FLOWCHART
-# =============================================================================
-#
-# NUMBERED WORKFLOW:
-#
-# 1. filter_documents_pii() receives the retrieved documents and processes
-#    each document by calling filter_document_pii().
-#
-# 2. filter_document_pii() accepts either a string or a LangChain Document
-#    and extracts its text content.
-#
-# 3. redact_pii() calls detect_pii() to identify sensitive information.
-#
-# 4. Rule-based regex patterns detect emails, phone numbers, Aadhaar,
-#    PAN, and credit card numbers.
-#
-# 5. If use_ner=True, optional spaCy NER detects personal names and locations.
-#
-# 6. Overlapping detections are removed, with regex detections given priority
-#    over NER detections.
-#
-# 7. Detected PII is replaced with category-based placeholders such as
-#    [EMAIL], [PHONE], and [PERSON].
-#
-# 8. For LangChain Documents, the filtered text is stored in a copied
-#    document, preserving the original document and its metadata.
-#
-# 9. filter_documents_pii() collects all filtered documents and returns
-#    individual detection details and the total PII count.
-#
-# 10. The calling RAG pipeline should pass the filtered documents to the
-#     LLM instead of exposing the original sensitive information.
-#
-# ASCII FLOWCHART:
-#
-#                  Retrieved Documents
-#                          |
-#                          v
-#                 filter_documents_pii()
-#                          |
-#                          v
-#                 filter_document_pii()
-#                          |
-#                          v
-#                    redact_pii()
-#                          |
-#                          v
-#                     detect_pii()
-#                          |
-#                 +--------+--------+
-#                 |                 |
-#             Regex Check       Optional spaCy
-#                 |                 |
-#                 +--------+--------+
-#                          |
-#                          v
-#                Remove Overlapping Results
-#                          |
-#                          v
-#                    Redact PII
-#                          |
-#                          v
-#                 Replace with Placeholders
-#                          |
-#                          v
-#                 Return Filtered Documents
-#                          |
-#                          v
-#                  Pass to LLM Pipeline
-#
-# IMPORTANT NOTES:
-#
-# - Regex detection works without spaCy.
-# - spaCy NER is optional and requires en_core_web_sm.
-# - Presidio integration is not implemented.
-#
-# =============================================================================

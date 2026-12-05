@@ -1,60 +1,25 @@
+
 """
 Module: config_loader.py
 
 Purpose:
-    Loads the project's YAML configuration file and returns its contents
-    as a Python dictionary. It provides a consistent way for application
-    modules to locate configuration, whether the path is supplied directly,
-    through an environment variable, or through the project's default path.
+    Loads config.yaml and returns configuration as a Python dictionary.
 
 Workflow:
-    load_config(config_path)
-        -> _resolve_path(config_path)
-        -> Check whether the resolved file exists
-        -> Open the YAML file
-        -> Parse it using yaml.safe_load()
-        -> Return the configuration dictionary
+    load_config() -> Resolve path -> Validate file -> Parse YAML
+    -> Validate dictionary -> Return configuration.
 
-Main Functions:
-
-    _project_root():
-        Determines the project root directory from this module's location.
-        This allows the default configuration path to be independent of
-        the terminal's current working directory.
-
-    _resolve_path(config_path):
-        Resolves the configuration file path using this priority:
-            1. Explicit path passed to load_config().
-            2. CONFIG_PATH environment variable.
-            3. Default path: <project_root>/config/config.yaml.
-        Relative paths are resolved from the project root.
-
-    load_config(config_path=None):
-        Loads the resolved YAML file and returns its contents as a
-        dictionary. Raises FileNotFoundError if the file does not exist.
-        Returns an empty dictionary if the YAML file is empty or contains
-        a YAML null value.
-
-Dependencies:
-    - os: Reads the CONFIG_PATH environment variable.
-    - pathlib.Path: Resolves and validates filesystem paths.
-    - PyYAML (yaml): Parses YAML configuration files.
-
-Pipeline Position:
-    This is a shared configuration utility. ModelLoader uses it to read
-    embedding and LLM provider settings. Other modules can use it to access
-    project configuration without duplicating file-path and YAML-loading
-    logic.
+Path Priority:
+    1. Explicit config_path.
+    2. CONFIG_PATH environment variable.
+    3. Default: multi_doc_chat/config/config.yaml.
 
 Important Notes:
-    - An explicitly supplied config_path has the highest priority.
-    - CONFIG_PATH is used when no explicit path is supplied.
-    - The default path is config/config.yaml under the project root.
-    - Relative paths are resolved from the project root, not the current
-      working directory.
-    - yaml.safe_load() is used to parse the YAML file safely.
-    - A missing file raises FileNotFoundError.
-    - An empty YAML file returns an empty dictionary.
+    - Relative paths are resolved from the multi_doc_chat directory.
+    - yaml.safe_load() safely parses YAML.
+    - Empty YAML files return an empty dictionary.
+    - Missing files raise FileNotFoundError.
+    - Invalid YAML structures raise ValueError.
 """
 
 import os
@@ -63,124 +28,77 @@ from pathlib import Path
 import yaml
 
 
-def _project_root() -> Path:
-    """Return the project root directory."""
-    # utils/config_loader.py -> project root
+def _config_root() -> Path:
+    """Return the multi_doc_chat package directory."""
     return Path(__file__).resolve().parents[1]
 
 
-def _resolve_path(config_path: str | None) -> Path:
-    """
-    Resolve the config path using the explicit, environment, or default path.
+def _resolve_path(config_path: str | None = None) -> Path:
+    """Resolve the configuration path using the defined priority."""
+    selected_path = config_path or os.getenv("CONFIG_PATH") or "config/config.yaml"
+    path = Path(selected_path)
 
-    Priority:
-        1. Path passed to load_config().
-        2. CONFIG_PATH environment variable.
-        3. <project_root>/config/config.yaml.
-    """
-    path = Path(
-        config_path
-        or os.getenv("CONFIG_PATH")
-        or _project_root() / "config" / "config.yaml"
-    )
-
-    # Resolve relative paths from the project root.
     if not path.is_absolute():
-        path = _project_root() / path
+        path = _config_root() / path
 
-    return path
+    return path.resolve()
 
 
 def load_config(config_path: str | None = None) -> dict:
-    """Load the YAML configuration file and return its contents as a dictionary."""
+    """Load YAML configuration and return it as a dictionary."""
     path = _resolve_path(config_path)
 
-    if not path.exists():
+    if not path.is_file():
         raise FileNotFoundError(f"Config file not found: {path}")
 
-    with open(path, "r", encoding="utf-8") as file:
-        return yaml.safe_load(file) or {}
+    try:
+        with path.open("r", encoding="utf-8") as file:
+            config = yaml.safe_load(file)
+
+        if config is None:
+            return {}
+
+        if not isinstance(config, dict):
+            raise ValueError("Configuration YAML must contain a dictionary.")
+
+        return config
+
+    except yaml.YAMLError as error:
+        raise ValueError(f"Invalid YAML configuration: {error}") from error
 
 
-if __name__ == "__main__":
-    # Quick manual test.
-    print(load_config())
-
-
-# =============================================================================
-# CONFIG LOADER - PURPOSE, WORKFLOW & FLOWCHART
-# =============================================================================
+# WORKFLOW:
 #
-# Purpose:
-# Finds and loads config.yaml so application modules can access project
-# settings through a consistent configuration-loading function.
-#
-# WORKFLOW DESCRIPTION:
-#
-# 1. A module calls load_config(), optionally providing a custom config path.
-#
-# 2. load_config() calls _resolve_path() to determine which configuration
-#    file should be loaded.
-#
-# 3. _resolve_path() checks the following sources in priority order:
-#       a. Explicit config_path argument.
-#       b. CONFIG_PATH environment variable.
-#       c. Default path: config/config.yaml under the project root.
-#
-# 4. If the selected path is relative, it is resolved from the project root.
-#
-# 5. load_config() checks whether the resolved configuration file exists.
-#
-# 6. If the file does not exist, FileNotFoundError is raised with the
-#    resolved file path.
-#
-# 7. If the file exists, it is opened using UTF-8 encoding.
-#
-# 8. yaml.safe_load() parses the YAML content into Python data structures.
-#
-# 9. The parsed configuration is returned as a dictionary. An empty YAML
-#    file or YAML null value results in an empty dictionary.
-#
-# 10. ModelLoader and other application modules use the returned dictionary
-#     to access their required configuration settings.
+# 1. ModelLoader or another module calls load_config().
+# 2. _resolve_path() selects the explicit, environment, or default path.
+# 3. Relative paths are resolved from multi_doc_chat/.
+# 4. load_config() verifies that the file exists.
+# 5. yaml.safe_load() parses the YAML file.
+# 6. Empty YAML returns {}.
+# 7. Non-dictionary YAML raises ValueError.
+# 8. The configuration dictionary is returned to the caller.
 #
 # FLOWCHART:
 #
-#              Application Module
-#                      |
-#                      ▼
-#                 load_config()
-#                      |
-#                      ▼
-#               _resolve_path()
-#                      |
-#             ┌────────┼─────────┐
-#             ▼        ▼         ▼
-#        Explicit   CONFIG_PATH  Default
-#        Argument   Environment  config.yaml
-#             |        |         |
-#             └────────┼─────────┘
-#                      |
-#                      ▼
-#              Resolve Full Path
-#                      |
-#                      ▼
-#               Check File Exists
-#                      |
-#               ┌──────┴──────┐
-#               ▼             ▼
-#             Exists       Not Found
-#               |             |
-#               ▼             ▼
-#          Open YAML     Raise FileNotFoundError
-#               |
-#               ▼
-#          yaml.safe_load()
-#               |
-#               ▼
-#       Python Configuration Dict
-#               |
-#               ▼
-#       ModelLoader / Other Modules
+#       ModelLoader / Application
+#                 |
+#                 v
+#            load_config()
+#                 |
+#                 v
+#           _resolve_path()
+#                 |
+#                 v
+#          Validate YAML File
+#                 |
+#                 v
+#            safe_load()
+#                 |
+#          +------+------+
+#          |             |
+#       Valid Dict    Invalid YAML
+#          |             |
+#          v             v
+#       Return {}     Raise Error
+#       or Config
 #
-# =============================================================================

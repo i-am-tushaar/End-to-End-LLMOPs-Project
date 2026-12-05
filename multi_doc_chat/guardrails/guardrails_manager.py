@@ -1,103 +1,70 @@
 
 """
-Module: guardrails_manager.py
-
 Purpose:
-    Centrally coordinates input, intermediate, and output Guardrails
-    for the multi-document conversational RAG application.
+Centrally coordinate input, intermediate, and output Guardrails.
 
-Detection Approaches:
-    - Rule-based: Input validation, prompt injection patterns,
-      jailbreak patterns, and toxicity patterns.
-    - ML-based: Hugging Face prompt injection classification,
-      spaCy NER for PII, and embedding similarity.
-    - LLM-based: Groq-based document safety, scope classification,
-      context evaluation, and hallucination assessment.
-    - Pattern-based: Sensitive data extraction and output PII detection.
+Detection Approach:
+1. Rule-based: Input validation, injection, toxicity, and PII.
+2. ML-based: Hugging Face injection classification and spaCy NER.
+3. Embedding-based: Context semantic similarity.
+4. LLM-based: Document safety, scope, context, and hallucination checks.
 
-Main Methods:
-    - check_input(): Validates user input before retrieval.
-    - check_retrieved_context(): Checks retrieved documents and context.
-    - check_output(): Checks and sanitizes the generated answer.
+Function Definitions:
+- __init__(): Stores shared models and configuration.
+- check_input(): Validates user input.
+- check_retrieved_context(): Validates retrieved documents.
+- check_output(): Evaluates and sanitizes generated answers.
+
+Workflow:
+1. Validate user input.
+2. Check retrieved document safety.
+3. Validate query scope and context quality.
+4. Filter PII from retrieved documents.
+5. Evaluate generated answers.
+6. Check toxicity and redact output PII.
+
+Important Notes:
+- Reuses existing LLM and embedding instances.
+- Partial answers are allowed with a warning.
+- Unsupported answers and evaluation errors are rejected.
 
 Pipeline Position:
-    Called by the RAG pipeline at three stages:
-    before retrieval, after retrieval, and after generation.
+RAG Pipeline -> Input -> Intermediate -> Output -> Final Response
 
-Note:
-    This manager coordinates existing modules. It does not load a new
-    LLM or embedding model. Pass existing instances from the RAG pipeline.
+Flow:
+User Query -> check_input()
+           -> Retrieval
+           -> check_retrieved_context()
+           -> Safe Context -> Generation
+           -> check_output()
+           -> Final Response
 """
 
-from typing import Any, Dict, List, Optional
-import traceback
+import logging
+from typing import Any, Dict, List
 
-from multi_doc_chat.guardrails.input.input_safety import (
-    check_input_safety,
-    validate_input,
-)
+from multi_doc_chat.guardrails.input.input_safety import check_input_safety
+from multi_doc_chat.guardrails.input.prompt_injection import check_prompt_security
+from multi_doc_chat.guardrails.input.toxicity import detect_toxicity, is_abusive_content_request
 
-from multi_doc_chat.guardrails.input.prompt_injection import (
-    check_prompt_security,
-)
+from multi_doc_chat.guardrails.intermediate.scope_validation import classify_scope, get_scope_response
+from multi_doc_chat.guardrails.intermediate.document_safety import check_documents_safety
+from multi_doc_chat.guardrails.intermediate.context_validation import check_context_quality
+from multi_doc_chat.guardrails.intermediate.pii_filtering import filter_documents_pii
 
-from multi_doc_chat.guardrails.input.toxicity import (
-    detect_toxicity,
-    is_abusive_content_request,
-)
+from multi_doc_chat.guardrails.output.hallucination_check import check_hallucination
+from multi_doc_chat.guardrails.output.output_toxicity import check_output_toxicity
+from multi_doc_chat.guardrails.output.output_safety import apply_output_safety
 
-from multi_doc_chat.guardrails.intermediate.scope_validation import(
-    classify_scope,
-    get_scope_response,
-)
 
-from multi_doc_chat.guardrails.intermediate.document_safety import (
-    check_documents_safety,
-)
-
-from multi_doc_chat.guardrails.intermediate.context_validation import (
-    check_context_quality,
-)
-
-from multi_doc_chat.guardrails.intermediate.pii_filtering import (
-    filter_documents_pii,
-)
-
-from multi_doc_chat.guardrails.output.hallucination_check import (
-    check_hallucination,
-)
-
-from multi_doc_chat.guardrails.output.output_toxicity import (
-    check_output_toxicity,
-)
-
-from multi_doc_chat.guardrails.output.output_safety import (
-    apply_output_safety,
-)
+logger = logging.getLogger(__name__)
 
 
 class GuardrailsManager:
-    """
-    Coordinate all Guardrails modules used by the RAG application.
+    """Coordinate all Guardrails stages in the RAG pipeline."""
 
-    Args:
-        llm: Existing LangChain-compatible LLM instance.
-        embeddings: Existing embedding model instance.
-        use_ml: Enable Hugging Face prompt injection checks.
-        use_ner: Enable spaCy NER-based PII detection.
-        similarity_threshold: Minimum context similarity score.
-    """
-
-    def __init__(
-        self,
-        llm: Any = None,
-        embeddings: Any = None,
-        use_ml: bool = True,
-        use_ner: bool = True,
-        similarity_threshold: float = 0.50,
-    ) -> None:
-        """Store shared models and Guardrails configuration."""
-
+    def __init__(self, llm=None, embeddings=None, use_ml=True,
+                 use_ner=True, similarity_threshold=0.50):
         self.llm = llm
         self.embeddings = embeddings
         self.use_ml = use_ml
@@ -105,394 +72,209 @@ class GuardrailsManager:
         self.similarity_threshold = similarity_threshold
 
     def check_input(self, user_input: str) -> Dict[str, Any]:
-        """
-        Validate the user query before document retrieval.
-
-        Checks input length, empty input, prompt injection,
-        jailbreak attempts, and configured toxicity patterns.
-
-        Returns:
-            Dictionary containing the validation result and message.
-        """
-
+        """Validate user input before document retrieval."""
         try:
-            validate_input(user_input)
-        except ValueError as error:
+            passed, message = check_input_safety(user_input)
+
+            if not passed:
+                return {"passed": False, "stage": "input", "reason": message}
+
+            security_result = check_prompt_security(
+                user_input, llm=self.llm, use_ml=self.use_ml
+            )
+
+            if not isinstance(security_result, dict):
+                raise ValueError("Invalid prompt security result.")
+
+            if not security_result.get("passed", False):
+                return {
+                    "passed": False,
+                    "stage": "input",
+                    "reason": security_result.get("reason", "Prompt security check failed."),
+                    "security_result": security_result,
+                }
+
+            if is_abusive_content_request(user_input):
+                return {
+                    "passed": False,
+                    "stage": "input",
+                    "reason": "Abusive content generation request detected.",
+                }
+
+            toxic, message = detect_toxicity(user_input)
+
+            if toxic:
+                return {"passed": False, "stage": "input", "reason": message}
+
             return {
-                "passed": False,
+                "passed": True,
                 "stage": "input",
-                "reason": str(error),
-            }
-
-        passed, message = check_input_safety(user_input)
-
-        if not passed:
-            return {
-                "passed": False,
-                "stage": "input",
-                "reason": message,
-            }
-
-        # Run the combined rule-based, optional ML, and LLM checks.
-        security_result = check_prompt_security(
-            user_input,
-            llm=self.llm,
-            use_ml=self.use_ml,
-        )
-
-        if security_result.get("is_attack", False):
-            return {
-                "passed": False,
-                "stage": "input",
-                "reason": security_result.get(
-                    "reason", "Prompt security check failed."
-                ),
+                "reason": "Input passed all configured checks.",
                 "security_result": security_result,
             }
 
-        # Detect abusive content generation requests separately.
-        if is_abusive_content_request(user_input):
+        except Exception as exc:
+            logger.exception("Input Guardrails failed.")
             return {
                 "passed": False,
                 "stage": "input",
-                "reason": "Abusive content generation request detected.",
+                "reason": f"Input validation failed: {exc}",
             }
 
-        toxic, toxicity_message = detect_toxicity(user_input)
+    def check_retrieved_context(self, user_query: str, documents: List[Any]) -> Dict[str, Any]:
+        """Validate retrieved documents before answer generation."""
+        try:
+            # Stage 1: Document safety
+            document_result = check_documents_safety(
+                documents, llm=self.llm, use_ml=self.use_ml
+            )
 
-        if toxic:
-            return {
-                "passed": False,
-                "stage": "input",
-                "reason": toxicity_message,
-            }
-
-        return {
-            "passed": True,
-            "stage": "input",
-            "reason": "Input passed all configured checks.",
-            "security_result": security_result,
-        }
-
-    
-    def check_retrieved_context(
-        self,
-        user_query: str,
-        documents: List[Any],
-    ) -> Dict[str, Any]:
-        """
-        Validate retrieved documents before sending them to the LLM.
-
-        Detection approaches:
-            - Document safety: Rule-based, ML-based, and LLM-based.
-            - Scope validation: LLM-based.
-            - Context quality: Rule-based, embedding-based, and LLM-based.
-            - PII filtering: Regex-based and spaCy NER.
-
-        Pipeline position:
-            After document retrieval and before answer generation.
-
-        Returns:
-            Dictionary containing validation results and safe documents.
-        """
-
-        # Stage 1: Inspect retrieved documents for malicious instructions.
-        document_result = check_documents_safety(
-            documents,
-            llm=self.llm,
-            use_ml=self.use_ml,
-        )
-
-        if not document_result["passed"]:
-            blocked = [result for result in document_result.get("results", [])
-                if not result.get("passed", False)]
-
-            print("\n========== DOCUMENT SAFETY FAILURE ==========")
-
-            for result in blocked:
-                print("Category:", result["category"])
-                print("Reason:", result["reason"])
-                print("Detected by:", result["detected_by"])
-                print("ML Confidence:", result["ml_confidence"])
-
-            print("==============================================\n")
-
-            return {
-                "passed": False,
-                "stage": "intermediate",
-                "reason": "Unsafe retrieved documents were detected.",
-                "document_safety": document_result,
-            }
-        
-
-        safe_documents = document_result["safe_documents"]
-
-        # Stage 2: Prepare retrieved context for scope classification.
-        retrieved_context = "\n\n".join(
-            document.page_content for document in safe_documents
-        )
-
-        scope_result = None
-        scope_response = None
-
-
-        if self.llm is not None:
-            try:
-                scope_result = classify_scope(
-                    user_query,
-                    retrieved_context,
-                    self.llm,
-                )
-
-                scope_response = get_scope_response(scope_result)
-
-            except Exception as error:
-                print("\n========== SCOPE VALIDATION ERROR ==========")
-                print("Error type:", type(error).__name__)
-                print("Error details:", repr(error))
-                print("============================================\n")
-
+            if not document_result.get("passed", False):
                 return {
                     "passed": False,
                     "stage": "intermediate",
-                    "reason": (
-                        "Scope validation is temporarily unavailable. "
-                        "Please try again shortly."
-                    ),
-                    "scope": {
-                        "category": "VALIDATION_ERROR",
-                        "reason": str(error),
-                    },
+                    "reason": "Unsafe retrieved documents were detected.",
                     "document_safety": document_result,
                 }
 
+            safe_documents = document_result.get("safe_documents", [])
+            scope_result = None
+            scope_response = None
 
+            # Stage 2: Scope validation
+            if self.llm is not None:
+                retrieved_context = "\n\n".join(
+                    doc.page_content for doc in safe_documents
+                )
 
-            if scope_result["category"] == "OUT_OF_SCOPE":
+                scope_result = classify_scope(user_query, retrieved_context, self.llm)
+                scope_response = get_scope_response(scope_result)
+
+                if scope_result["category"] == "OUT_OF_SCOPE":
+                    return {
+                        "passed": False,
+                        "stage": "intermediate",
+                        "reason": "The query is outside the document scope.",
+                        "document_safety": document_result,
+                        "scope": scope_result,
+                        "scope_response": scope_response,
+                    }
+
+            # Stage 3: Context quality
+            context_result = check_context_quality(
+                user_query, safe_documents,
+                embeddings=self.embeddings,
+                llm=self.llm,
+                similarity_threshold=self.similarity_threshold,
+            )
+
+            if not context_result.get("passed", False):
                 return {
                     "passed": False,
                     "stage": "intermediate",
-                    "reason": "The query is outside the document scope.",
+                    "reason": context_result.get("reason", "Context validation failed."),
                     "document_safety": document_result,
                     "scope": scope_result,
                     "scope_response": scope_response,
+                    "context_quality": context_result,
                 }
 
-        # Stage 3: Validate context availability, relevance, and quality.
-        context_result = check_context_quality(
-            user_query,
-            safe_documents,
-            embeddings=self.embeddings,
-            llm=self.llm,
-            similarity_threshold=self.similarity_threshold,
-        )
-        print("\n========== GUARDRAILS DEBUG ==========")
-        print("SCOPE RESULT:", scope_result)
-        print("CONTEXT QUALITY RESULT:", context_result)
-        print("======================================\n")
+            # Stage 4: PII filtering
+            pii_result = filter_documents_pii(safe_documents, use_ner=self.use_ner)
 
-        if not context_result["passed"]:
             return {
-                "passed": False,
+                "passed": True,
                 "stage": "intermediate",
-                "reason": context_result.get(
-                    "reason", "Context validation failed."
-                ),
+                "reason": "Retrieved context passed configured checks.",
+                "documents": pii_result["documents"],
                 "document_safety": document_result,
                 "scope": scope_result,
                 "scope_response": scope_response,
                 "context_quality": context_result,
+                "pii_filtering": {
+                    "total_documents": pii_result["total_documents"],
+                    "total_pii_detected": pii_result["total_pii_detected"],
+                },
             }
 
-        # Stage 4: Redact PII before the context reaches the LLM.
-        pii_result = filter_documents_pii(
-            safe_documents,
-            use_ner=self.use_ner,
-        )
-
-        filtered_documents = pii_result["documents"]
-
-        return {
-            "passed": True,
-            "stage": "intermediate",
-            "reason": "Retrieved context passed configured checks.",
-            "documents": filtered_documents,
-            "document_safety": document_result,
-            "scope": scope_result,
-            "scope_response": scope_response,
-            "context_quality": context_result,
-            "pii_filtering": {
-                "total_documents": pii_result["total_documents"],
-                "total_pii_detected": pii_result["total_pii_detected"],
-            },
-        }
-
-
-    def check_output(
-        self,
-        user_input: str,
-        answer: str,
-        retrieved_context: Any,
-    ) -> Dict[str, Any]:
-        """
-        Validate and sanitize the generated LLM response.
-
-        Checks hallucinations, output toxicity, sensitive data extraction,
-        and supported PII categories.
-
-        Returns:
-            Dictionary containing the final answer and check results.
-        """
-
-        # Stage 1: Compare generated claims against retrieved evidence.
-        hallucination_result = check_hallucination(
-            answer,
-            retrieved_context,
-            self.llm,
-        )
-
-        if hallucination_result["status"] == "EVALUATION_ERROR":
+        except Exception as exc:
+            logger.exception("Intermediate Guardrails failed.")
             return {
                 "passed": False,
-                "stage": "output",
-                "reason": "Hallucination evaluation could not be completed.",
-                "hallucination": hallucination_result,
+                "stage": "intermediate",
+                "reason": f"Context validation failed: {exc}",
             }
 
-        # Stage 2: Check the generated response for configured toxicity.
-        toxic, toxicity_message = check_output_toxicity(answer)
+    def check_output(self, user_input: str, answer: str,
+                     retrieved_context: Any) -> Dict[str, Any]:
+        """Evaluate and sanitize the generated answer."""
+        try:
+            # Stage 1: Hallucination evaluation
+            hallucination_result = check_hallucination(
+                answer, retrieved_context, self.llm
+            )
+            status = hallucination_result.get("status")
 
-        if toxic:
+            if status in {"EVALUATION_ERROR", "UNSUPPORTED"}:
+                reason = (
+                    "Hallucination evaluation failed."
+                    if status == "EVALUATION_ERROR"
+                    else "The generated answer is not supported by retrieved evidence."
+                )
+                return {
+                    "passed": False,
+                    "stage": "output",
+                    "reason": reason,
+                    "hallucination": hallucination_result,
+                }
+
+            if status not in {"SUPPORTED", "PARTIALLY_SUPPORTED"}:
+                return {
+                    "passed": False,
+                    "stage": "output",
+                    "reason": "Unexpected hallucination evaluation status.",
+                    "hallucination": hallucination_result,
+                }
+
+            # Stage 2: Output toxicity
+            toxic, message = check_output_toxicity(answer)
+
+            if toxic:
+                return {
+                    "passed": False,
+                    "stage": "output",
+                    "reason": message,
+                    "hallucination": hallucination_result,
+                }
+
+            # Stage 3: Sensitive data checks and PII redaction
+            safe_answer = apply_output_safety(user_input, answer)
+            warning = None
+
+            if status == "PARTIALLY_SUPPORTED":
+                warning = (
+                    "Some claims in this answer could not be verified "
+                    "against the retrieved documents."
+                )
+                safe_answer = f"Note: {warning}\n\n{safe_answer}"
+
             return {
-                "passed": False,
-                "stage": "output",
-                "reason": toxicity_message,
-                "hallucination": hallucination_result,
-            }
-
-        # Stage 3: Apply sensitive extraction checks and PII redaction.
-        safe_answer = apply_output_safety(
-            user_input,
-            answer,
-        )
-
-        return {
-            "passed": True,
-            "stage": "output",
-            "reason": "Output passed configured safety checks.",
-            "answer": safe_answer,
-            "hallucination": hallucination_result,
-            "toxicity": {
                 "passed": True,
-                "reason": toxicity_message,
-            },
-        }
+                "stage": "output",
+                "reason": (
+                    "Output passed checks with partial evidence."
+                    if warning else "Output passed configured safety checks."
+                ),
+                "answer": safe_answer,
+                "warning": warning,
+                "hallucination": hallucination_result,
+                "toxicity": {"passed": True, "reason": message},
+            }
 
-    
-
-# =============================================================================
-# GUARDRAILS MANAGER - WORKFLOW & FLOWCHART
-# =============================================================================
-#
-# NUMBERED WORKFLOW:
-#
-# 1. GuardrailsManager initializes with existing LLM and embedding instances
-#    and configuration options for ML, NER, and similarity threshold.
-#
-# 2. check_input() runs before retrieval. It validates the input, checks
-#    prompt injection and jailbreak attempts, and checks abusive requests
-#    and toxic language. Failed inputs are rejected.
-#
-# 3. check_retrieved_context() runs after retrieval. First,
-#    check_documents_safety() examines every retrieved document for
-#    malicious instructions using rule-based, ML, and optional LLM checks.
-#
-# 4. If unsafe documents are detected, the intermediate stage stops.
-#    Otherwise, only safe documents proceed to the next checks.
-#
-# 5. If an LLM is available, classify_scope() checks whether the query
-#    is IN_SCOPE, OUT_OF_SCOPE, or MIXED_SCOPE. OUT_OF_SCOPE queries
-#    are rejected with a scope response.
-#
-# 6. check_context_quality() checks document availability and quality
-#    using basic validation and the configured optional similarity and
-#    LLM checks. Failed context is rejected.
-#
-# 7. filter_documents_pii() detects and redacts PII from the safe documents.
-#    The filtered documents are returned for answer generation.
-#
-# 8. After generation, check_output() calls check_hallucination() to
-#    compare the generated answer against the retrieved evidence.
-#
-# 9. If hallucination evaluation returns EVALUATION_ERROR, output processing
-#    stops. Otherwise, check_output_toxicity() checks the generated answer.
-#
-# 10. If toxicity is detected, the answer is rejected. Otherwise,
-#     apply_output_safety() checks sensitive extraction requests and
-#     redacts supported PII from the answer.
-#
-# 11. The manager returns the final safe answer along with the relevant
-#     validation results from each stage.
-#
-# ASCII FLOWCHART:
-#
-#                    USER QUERY
-#                        |
-#                        v
-#                    check_input()
-#                        |
-#                 +------+------+
-#                 |             |
-#               Failed        Passed
-#                 |             |
-#                 v             v
-#               REJECT     Document Retrieval
-#                               |
-#                               v
-#                    check_retrieved_context()
-#                               |
-#                               v
-#                      Document Safety
-#                               |
-#                    +----------+----------+
-#                    |                     |
-#                  Unsafe                 Safe
-#                    |                     |
-#                    v                     v
-#                  REJECT             Scope Check
-#                                          |
-#                                          v
-#                                   Context Validation
-#                                          |
-#                                          v
-#                                     PII Filtering
-#                                          |
-#                                          v
-#                                  Safe Context to LLM
-#                                          |
-#                                          v
-#                                    Answer Generation
-#                                          |
-#                                          v
-#                                     check_output()
-#                                          |
-#                                          v
-#                                  Hallucination Check
-#                                          |
-#                                          v
-#                                    Toxicity Check
-#                                          |
-#                                          v
-#                                   Output Safety
-#                                          |
-#                                          v
-#                                   Final Response
-#
-# IMPORTANT NOTES:
-#
-# - The manager coordinates existing modules; it does not load new models.
-# - Input, intermediate, and output checks run at separate pipeline stages.
-# - The manager returns failure details when a configured check blocks
-#   further processing.
-#
-# =============================================================================
+        except Exception as exc:
+            logger.exception("Output Guardrails failed.")
+            return {
+                "passed": False,
+                "stage": "output",
+                "reason": f"Output validation failed: {exc}",
+            }

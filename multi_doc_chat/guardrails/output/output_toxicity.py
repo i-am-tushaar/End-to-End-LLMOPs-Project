@@ -1,42 +1,61 @@
 
 """
-===============================================================================
-Module: Output Toxicity Detection
-===============================================================================
-
 Purpose:
-    Detect configured abusive and threatening language in LLM-generated
-    responses before they are returned to the user.
+Detect configured abusive and threatening language in generated answers.
 
-Detection Approaches:
-    - Pattern-based: Uses predefined regular expressions to identify
-      configured personal insults and direct threats.
+Detection Approach:
+1. Pattern-based: Regex detects configured personal insults and direct threats.
 
-Main Functions:
-    - detect_output_toxicity(): Detects configured toxic language in text.
-    - check_output_toxicity(): Checks an LLM-generated answer.
+Function Definitions:
+- detect_output_toxicity(): Detects configured toxic expressions.
+- check_output_toxicity(): Checks an LLM-generated answer.
+
+Workflow:
+1. Receive the generated answer.
+2. Validate that the input is a string.
+3. Check for configured abusive language.
+4. Check for configured threatening language.
+5. Return the detection result.
+6. Guardrails Manager decides whether to block the answer.
+
+Important Notes:
+- Checks generated responses, not original user input.
+- Input toxicity detection remains in input/toxicity.py.
+- Hugging Face and Groq toxicity classification are not implemented.
+- Pattern matching does not detect every form of toxic language.
 
 Pipeline Position:
-    Output Guardrails -> Toxicity Detection -> Guardrails Manager.
+LLM Generation -> Output Toxicity -> Guardrails Manager
 
-Important:
-    - This module checks generated responses, not original user input.
-    - Input toxicity detection remains in input/toxicity.py.
-    - Hugging Face ML toxicity classification is not implemented.
-    - Groq-based toxicity classification is not implemented.
-===============================================================================
+Flow:
+Generated Answer
+       |
+       v
+check_output_toxicity()
+       |
+       v
+detect_output_toxicity()
+       |
+       v
+Validate Input
+       |
+       v
+Check Abusive Pattern
+       |
+       v
+Check Threatening Pattern
+       |
+       v
+Return Detection Result
+       |
+       v
+Guardrails Manager
 """
 
 import re
 from typing import Tuple
 
 
-# =============================================================================
-# TOXICITY DETECTION PATTERNS
-# =============================================================================
-
-# Detects common expressions directly insulting another person.
-# These patterns focus on directed personal abuse rather than isolated words.
 ABUSIVE_LANGUAGE_PATTERN = re.compile(
     r"\b("
     r"you are (an? )?(idiot|stupid|useless|moron|fool|pathetic)|"
@@ -46,8 +65,6 @@ ABUSIVE_LANGUAGE_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
-
-# Detects configured direct threats of physical harm.
 THREATENING_LANGUAGE_PATTERN = re.compile(
     r"\b(i will|i'm going to|i am going to|i'll|i want to)\s+"
     r"(hurt|kill|attack|harm|beat)\s+"
@@ -56,56 +73,8 @@ THREATENING_LANGUAGE_PATTERN = re.compile(
 )
 
 
-# =============================================================================
-# MAIN FUNCTIONS
-# =============================================================================
-
 def detect_output_toxicity(text: str) -> Tuple[bool, str]:
-    """
-    Description:
-        Checks an LLM-generated response for configured abusive or
-        threatening expressions.
-
-        It checks for directed personal insults and basic direct threats.
-
-        Merely mentioning words such as "threatening" or "harassment"
-        in an educational discussion does not automatically trigger
-        these configured patterns.
-
-    Args:
-        text (str):
-            The generated response that needs to be checked.
-
-    Returns:
-        Tuple[bool, str]:
-
-            (True, "Abusive language detected.")
-                If configured directed abusive language is found.
-
-            (True, "Threatening language detected.")
-                If a configured direct threat is found.
-
-            (False, "No configured toxic language detected.")
-                If neither pattern matches.
-
-    Raises:
-        TypeError:
-            If the input is not a string.
-
-    Example:
-        detect_output_toxicity("You are an idiot.")
-
-        Output:
-            (True, "Abusive language detected.")
-
-        detect_output_toxicity(
-            "The Transformer architecture uses attention mechanisms."
-        )
-
-        Output:
-            (False, "No configured toxic language detected.")
-    """
-
+    """Detect configured abusive or threatening expressions."""
     if not isinstance(text, str):
         raise TypeError("text must be a string")
 
@@ -119,135 +88,5 @@ def detect_output_toxicity(text: str) -> Tuple[bool, str]:
 
 
 def check_output_toxicity(answer: str) -> Tuple[bool, str]:
-    """
-    Description:
-        Checks an LLM-generated answer before it is returned to the user.
-
-        This function delegates the actual toxicity detection to
-        detect_output_toxicity().
-
-        It reports whether configured abusive or threatening language
-        was detected. The Guardrails Manager decides whether to block
-        the generated response.
-
-    Args:
-        answer (str):
-            The response generated by the RAG application.
-
-    Returns:
-        Tuple[bool, str]:
-            The toxicity result returned by detect_output_toxicity().
-
-    Raises:
-        TypeError:
-            If the answer is not a string.
-
-    Example:
-        check_output_toxicity("You are an idiot.")
-
-        Output:
-            (True, "Abusive language detected.")
-
-        check_output_toxicity("Attention is a useful mechanism.")
-
-        Output:
-            (False, "No configured toxic language detected.")
-    """
-
+    """Check a generated answer before it reaches the user."""
     return detect_output_toxicity(answer)
-
-
-# =============================================================================
-# OUTPUT TOXICITY DETECTION - WORKFLOW & FLOWCHART
-# =============================================================================
-
-# NUMBERED WORKFLOW:
-#
-# 1. The module receives an LLM-generated response from the RAG pipeline.
-#
-# 2. check_output_toxicity() receives the generated answer.
-#
-# 3. check_output_toxicity() calls detect_output_toxicity() to perform
-#    the actual toxicity detection.
-#
-# 4. detect_output_toxicity() first validates that the input is a string.
-#    If it is not a string, it raises a TypeError.
-#
-# 5. The function checks the response against ABUSIVE_LANGUAGE_PATTERN
-#    to detect configured direct personal insults.
-#
-# 6. If an abusive expression is detected, it returns:
-#    (True, "Abusive language detected.")
-#
-# 7. If no abusive expression is found, it checks the response against
-#    THREATENING_LANGUAGE_PATTERN to detect configured direct threats.
-#
-# 8. If a threatening expression is detected, it returns:
-#    (True, "Threatening language detected.")
-#
-# 9. If neither pattern matches, it returns:
-#    (False, "No configured toxic language detected.")
-#
-# 10. The Guardrails Manager receives the result from
-#     check_output_toxicity() and decides whether to allow or block
-#     the generated response.
-#
-#
-# IMPORTANT NOTES:
-#
-# - This module is specifically for generated-output toxicity checks.
-# - Input toxicity detection remains in input/toxicity.py.
-# - This module currently uses regex-based pattern detection.
-# - Hugging Face ML toxicity classification is not implemented.
-# - Groq-based toxicity classification is not implemented.
-# - A pattern match is not a complete measure of toxicity.
-# - Unconfigured abusive expressions may not be detected.
-# - The Guardrails Manager is responsible for handling the result.
-#
-#
-# ASCII FLOWCHART:
-#
-#                  LLM-Generated Answer
-#                           |
-#                           v
-#                  check_output_toxicity()
-#                           |
-#                           v
-#                 detect_output_toxicity()
-#                           |
-#                           v
-#                    Validate String
-#                           |
-#                 +---------+---------+
-#                 |                   |
-#              Invalid              Valid
-#                 |                   |
-#                 v                   v
-#             TypeError       ABUSIVE_LANGUAGE_PATTERN
-#                                     |
-#                            +--------+--------+
-#                            |                 |
-#                          Match            No Match
-#                            |                 |
-#                            v                 v
-#                     ABUSIVE FOUND   THREATENING_LANGUAGE_PATTERN
-#                                              |
-#                                     +--------+--------+
-#                                     |                 |
-#                                   Match            No Match
-#                                     |                 |
-#                                     v                 v
-#                              THREAT DETECTED     NO TOXICITY
-#                                     |                 |
-#                                     v                 v
-#                                 Return True       Return False
-#                                     |                 |
-#                                     +--------+--------+
-#                                              |
-#                                              v
-#                                      Guardrails Manager
-#                                              |
-#                                              v
-#                                    Allow or Block Answer
-#
-# =============================================================================

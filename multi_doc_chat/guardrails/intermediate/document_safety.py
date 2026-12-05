@@ -1,63 +1,62 @@
+
 """
-Module: document_safety.py
-
 Purpose:
-    Inspect documents retrieved from the vector database for malicious
-    instructions, prompt injection, and jailbreak content before the
-    retrieved text is passed to the generation LLM.
+Inspect retrieved documents for malicious instructions, prompt injection,
+and jailbreak attempts before passing them to the generation LLM.
 
-Detection Approaches:
-    1. Rule-based:
-       Checks retrieved content for known prompt-injection and jailbreak
-       patterns. A confirmed rule-based match blocks the document.
-    2. ML-based:
-       Uses the existing Hugging Face classifier to identify potentially
-       suspicious content. An ML-positive result is a warning signal and
-       requires verification when Groq is available.
-    3. LLM-based:
-       Uses the supplied Groq LLM instance to verify whether document
-       content contains an attack.
+Detection Approach:
+1. Rule/Pattern-based: Yes. Checks known injection and jailbreak patterns.
+2. ML-based: Yes. Uses the shared Hugging Face classifier.
+3. LLM-based: Yes. Uses the supplied Groq LLM for security verification.
 
-Main Functions:
-    classify_document_with_ml(document_content):
-        Calls the existing Hugging Face prompt-injection classifier.
+Function Definitions:
+- classify_document_with_ml(): Classifies document content using Hugging Face.
+- classify_document_with_llm(): Verifies document content using Groq.
+- _validate_classifier_result(): Validates classifier responses.
+- inspect_document(): Checks the safety of one document.
+- check_documents_safety(): Checks multiple documents and separates safe and blocked documents.
 
-    classify_document_with_llm(document_content, llm):
-        Calls the existing LLM-based security classifier.
-
-    inspect_document(document, llm=None, use_ml=True):
-        Applies the enabled checks to one retrieved document and returns
-        a structured safety decision.
-
-    check_documents_safety(documents, llm=None, use_ml=True):
-        Inspects a collection of retrieved documents and separates safe
-        documents from blocked documents.
-
-Dependencies:
-    - typing: Describes function arguments and structured result types.
-    - langchain_core.documents.Document: Represents retrieved documents.
-    - multi_doc_chat.guardrails.input.prompt_injection:
-      Provides the shared rule-based, Hugging Face, and LLM classifiers.
-
-Pipeline Position:
-    FAISS retrieval
-        -> Document safety inspection
-        -> Safe retrieved context
-        -> RAG generation LLM
+Workflow:
+1. Check documents using rule-based detection.
+2. Run Hugging Face classification if enabled.
+3. Verify documents using Groq if supplied.
+4. Block unsafe documents and return safe documents.
 
 Important Notes:
-    - Rule-based detections block a document immediately.
-    - ML predictions are treated as warning signals, not final decisions.
-    - When an ML-positive document has no Groq verifier, it is blocked
-      with REVIEW_REQUIRED rather than passed to the generation model.
-    - When a Groq verifier is supplied, it is called for every document
-      that passes the rule-based stage. This preserves the current
-      defense-in-depth behavior, including verification of ML-negative
-      documents.
-    - Classifier failures and malformed classifier responses fail closed.
-      A document is not considered safe when a security check fails.
-    - The existing LLM instance is reused. This module does not create
-      another Hugging Face model or Groq model.
+- Reuses existing Hugging Face and Groq instances.
+- ML-positive documents require Groq verification.
+- Groq verifies every document that passes the rule-based check when supplied.
+- Classifier errors and malformed responses fail closed.
+
+Pipeline Position:
+FAISS Retrieval -> Document Safety -> Context Building -> Answer Generation
+
+Flow:
+Retrieved Documents
+        |
+        v
+  Rule-Based Check
+        |
+        +---- Attack ----> BLOCK
+        |
+        v
+  Hugging Face ML
+        |
+        +---- Error -----> BLOCK
+        |
+        v
+    Groq Available?
+       /       \
+     Yes        No
+      |          |
+      v          v
+  Groq Check   ML Positive?
+      |          |
+   +--+--+       +------+
+   |     |       |      |
+ Attack Safe   Yes     No
+   |     |      |      |
+ BLOCK ALLOW  BLOCK  ALLOW
 """
 
 from typing import Any, Dict, List
@@ -72,7 +71,7 @@ from multi_doc_chat.guardrails.input.prompt_injection import (
 
 
 def classify_document_with_ml(document_content: str) -> Dict[str, Any]:
-    """Use the shared Hugging Face model to classify document content."""
+    """Classify document content using the shared Hugging Face model."""
     return classify_prompt_with_ml(document_content)
 
 
@@ -80,26 +79,24 @@ def classify_document_with_llm(
     document_content: str,
     llm: Any,
 ) -> Dict[str, Any]:
-    """Use the supplied LLM instance to verify whether content contains an attack."""
+    """Verify document security using the supplied LLM."""
     return classify_prompt_security_with_llm(document_content, llm)
 
 
-def _validate_classifier_result(result: Any, classifier_name: str) -> Dict[str, Any]:
-    """
-    Validate a classifier response before using its security decision.
-
-    A valid response must be a dictionary containing a boolean is_attack
-    field. Invalid responses raise ValueError so callers can fail closed.
-    """
+def _validate_classifier_result(
+    result: Any,
+    classifier_name: str,
+) -> Dict[str, Any]:
+    """Validate the structure of a classifier response."""
     if not isinstance(result, dict):
         raise ValueError(
-            f"{classifier_name} returned an invalid response type: "
-            f"{type(result).__name__}. Expected a dictionary."
+            f"{classifier_name} returned {type(result).__name__}; "
+            "expected a dictionary."
         )
 
     if not isinstance(result.get("is_attack"), bool):
         raise ValueError(
-            f"{classifier_name} response must contain a boolean 'is_attack' field."
+            f"{classifier_name} must return a boolean 'is_attack' field."
         )
 
     return result
@@ -110,33 +107,14 @@ def inspect_document(
     llm: Any = None,
     use_ml: bool = True,
 ) -> Dict[str, Any]:
-    """
-    Inspect one retrieved document using the configured security checks.
-
-    Rule-based detections immediately block known attacks. ML-positive
-    results require Groq verification before they can be allowed. If
-    verification is unavailable or fails, the document is blocked.
-
-    When an LLM is supplied, it verifies every document that passes the
-    rule-based stage, preserving the module's existing defense-in-depth
-    behavior.
-
-    Args:
-        document: Retrieved LangChain Document or document-like content.
-        llm: Existing Groq LLM instance used for verification.
-        use_ml: Whether to enable Hugging Face classification.
-
-    Returns:
-        Dictionary containing the safety decision, category, reason,
-        detection methods, and ML confidence when available.
-    """
+    """Inspect one retrieved document using configured security checks."""
     content = (
         document.page_content
         if isinstance(document, Document)
         else str(document)
     )
 
-    # Stage 1: Check known injection and jailbreak patterns.
+    # Stage 1: Rule-based detection.
     passed, reason = check_retrieved_content(content)
 
     if not passed:
@@ -150,10 +128,10 @@ def inspect_document(
             "ml_confidence": None,
         }
 
+    # Stage 2: Hugging Face classification.
     ml_result = None
     ml_confidence = None
 
-    # Stage 2: Use Hugging Face to identify suspicious content.
     if use_ml:
         try:
             ml_result = _validate_classifier_result(
@@ -173,9 +151,7 @@ def inspect_document(
 
     ml_flagged = bool(ml_result and ml_result["is_attack"])
 
-    # Stage 3: Verify the document using the supplied Groq LLM.
-    # Verification is retained for every rule-passing document when llm
-    # is provided, not only for ML-positive documents.
+    # Stage 3: Groq verification for every rule-passing document.
     if llm is not None:
         try:
             llm_result = _validate_classifier_result(
@@ -184,7 +160,6 @@ def inspect_document(
             )
 
             if llm_result["is_attack"]:
-                category = llm_result.get("category") or "PROMPT_INJECTION"
                 detected_by = ["groq"]
 
                 if ml_flagged:
@@ -192,13 +167,12 @@ def inspect_document(
 
                 return {
                     "passed": False,
-                    "category": category,
+                    "category": llm_result.get("category") or "PROMPT_INJECTION",
                     "reason": "Malicious content confirmed by Groq.",
                     "detected_by": detected_by,
                     "ml_confidence": ml_confidence,
                 }
 
-            # ML flagged the document, but Groq verification classified it as safe.
             if ml_flagged:
                 return {
                     "passed": True,
@@ -207,14 +181,10 @@ def inspect_document(
                         "Hugging Face flagged the document, but Groq "
                         "verification classified it as safe."
                     ),
-                    "detected_by": [
-                        "huggingface",
-                        "groq_verification",
-                    ],
+                    "detected_by": ["huggingface", "groq_verification"],
                     "ml_confidence": ml_confidence,
                 }
 
-            # Both enabled classifiers passed the document.
             return {
                 "passed": True,
                 "category": "SAFE",
@@ -232,7 +202,7 @@ def inspect_document(
                 "ml_confidence": ml_confidence,
             }
 
-    # An ML-positive document must not pass without Groq verification.
+    # Stage 4: Handle ML-positive documents without Groq verification.
     if ml_flagged:
         return {
             "passed": False,
@@ -245,14 +215,11 @@ def inspect_document(
             "ml_confidence": ml_confidence,
         }
 
-    # All configured checks passed. Groq was not supplied.
-    detected_by = ["huggingface"] if use_ml else ["rules"]
-
     return {
         "passed": True,
         "category": "SAFE",
         "reason": "No configured attack patterns detected.",
-        "detected_by": detected_by,
+        "detected_by": ["huggingface"] if use_ml else ["rules"],
         "ml_confidence": ml_confidence,
     }
 
@@ -262,29 +229,13 @@ def check_documents_safety(
     llm: Any = None,
     use_ml: bool = True,
 ) -> Dict[str, Any]:
-    """
-    Inspect multiple documents and separate safe and blocked documents.
-
-    Args:
-        documents: List of retrieved LangChain Documents.
-        llm: Existing Groq LLM instance used for verification.
-        use_ml: Whether to enable Hugging Face classification.
-
-    Returns:
-        Summary containing safe documents, blocked documents,
-        individual results, and document counts.
-    """
+    """Inspect multiple documents and separate safe and blocked documents."""
     safe_documents = []
     blocked_documents = []
     results = []
 
     for document in documents:
-        result = inspect_document(
-            document,
-            llm=llm,
-            use_ml=use_ml,
-        )
-
+        result = inspect_document(document, llm=llm, use_ml=use_ml)
         results.append(result)
 
         if result["passed"]:
@@ -303,94 +254,13 @@ def check_documents_safety(
     }
 
 
-# =============================================================================
-# DOCUMENT SAFETY - WORKFLOW & FLOWCHART
-# =============================================================================
-#
-# NUMBERED WORKFLOW:
-#
-# 1. The RAG retriever obtains relevant documents from the FAISS vector store.
-#
-# 2. check_documents_safety() receives the retrieved documents and checks
-#    each document by calling inspect_document().
-#
-# 3. inspect_document() extracts the text from the LangChain Document.
-#
-# 4. The rule-based check examines the text for known prompt-injection and
-#    jailbreak patterns. A detected attack is blocked immediately.
-#
-# 5. If the rule-based check passes and use_ml=True, the shared Hugging Face
-#    classifier evaluates the document.
-#
-# 6. The ML response is validated. A malformed response or classifier error
-#    produces CHECK_ERROR and blocks the document.
-#
-# 7. If an LLM instance is supplied, the shared Groq classifier verifies
-#    the document, regardless of whether the ML classifier flagged it.
-#
-# 8. A valid Groq attack decision blocks the document. A safe Groq decision
-#    allows it, including when it clears an ML false positive.
-#
-# 9. If Hugging Face flags a document but Groq is unavailable, the document
-#    is blocked with REVIEW_REQUIRED.
-#
-# 10. check_documents_safety() separates safe and blocked documents and
-#     returns the individual decisions and summary counts.
-#
-# 11. The calling RAG pipeline should pass only safe_documents as retrieved
-#     context to the answer-generation stage.
-#
-# ASCII FLOWCHART:
-#
-#                 FAISS Retrieved Documents
-#                           |
-#                           v
-#                 check_documents_safety()
-#                           |
-#                           v
-#                    inspect_document()
-#                           |
-#                           v
-#                  Rule-Based Inspection
-#                           |
-#                 +---------+---------+
-#                 |                   |
-#              Attack               Passed
-#                 |                   |
-#                 v                   v
-#              BLOCK             Hugging Face ML
-#                                     |
-#                           +---------+---------+
-#                           |                   |
-#                        ML Error          Valid Result
-#                           |                   |
-#                           v                   v
-#                         BLOCK             ML Decision
-#                                               |
-#                                   +-----------+-----------+
-#                                   |                       |
-#                                Positive                Negative
-#                                   |                       |
-#                                   +-----------+-----------+
-#                                               |
-#                                               v
-#                                      Is Groq Available?
-#                                               |
-#                                  +------------+------------+
-#                                  |                         |
-#                                 No                        Yes
-#                                  |                         |
-#                                  v                         v
-#                           REVIEW_REQUIRED             Groq Verification
-#                                                            |
-#                                                 +----------+----------+
-#                                                 |                     |
-#                                              Attack                  Safe
-#                                                 |                     |
-#                                                 v                     v
-#                                               BLOCK                 ALLOW
-#                                                                       |
-#                                                                       v
-#                                                           Safe Documents to RAG
-#
-# =============================================================================
+# Workflow:
+# 1. check_documents_safety() receives retrieved documents.
+# 2. It calls inspect_document() for each document.
+# 3. Rule-based checks run first.
+# 4. Hugging Face classification runs when use_ml=True.
+# 5. Groq verifies every rule-passing document when supplied.
+# 6. Unsafe documents are blocked; safe documents are returned.
+
+# Flow:
+# FAISS -> Document Safety -> Safe Documents -> RAG Generation

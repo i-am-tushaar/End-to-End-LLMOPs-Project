@@ -6,13 +6,15 @@ The following results are based on test executions previously shared for the cur
 
 | Test suite | Result | Notes |
 |---|---:|---|
-| `tests/unit/` | **562 passed in 11.57s** | Includes all unit-test subfolders below |
-| `tests/unit/guardrails/` | **428 passed in 10.25s** | Input, intermediate, output, fixtures, and manager tests |
-| `tests/unit/prompts/` | **10 passed in 0.18s** | Prompt library tests |
+| `tests/unit/guardrails/` | **432 passed in 44.95s** | Latest verified Guardrails run after input/output toxicity separation |
+| Input toxicity focused tests | **11 passed in 0.42s** | Included in the 432 Guardrails tests |
+| Output toxicity focused tests | **8 passed in 0.17s** | Included in the 432 Guardrails tests |
+| `tests/unit/` | **562 passed in 11.57s** | Previously recorded aggregate run; not rerun after the latest Guardrails changes |
+| `tests/unit/prompts/` | **10 passed in 0.18s** | Previously recorded focused run |
 | `tests/integration/06_test_guardrails_pipeline.py` | **4 passed** | End-to-end Guardrails integration scenarios |
 | `tests/regression/test_safety_regression.py` | **12 passed** | Safety and PII regression scenarios |
 
-The 428 Guardrails tests and 10 prompt tests are included within the 562 unit-test total. Do not add them again to the overall total.
+The 11 input-toxicity tests and 8 output-toxicity tests are included within the 432 Guardrails total. The 432 Guardrails result is newer than the previously recorded 562-test aggregate; because the complete unit suite was not rerun after the toxicity split, do not combine these numbers or claim a newly verified aggregate total.
 
 The individual counts for `config`, `core`, `ingestion`, and `retrieval` were not available in the shared overall output, so they are not estimated here.
 
@@ -82,7 +84,7 @@ The implemented Guardrails package is organised into three stages:
 | Orchestration | `tests/unit/guardrails/test_guardrails_manager.py` | Coordinates checks and determines the Guardrails pipeline result |
 | Shared fixtures | `tests/unit/guardrails/conftest.py`, `test_fixtures.py` | Reusable documents, queries, mocked LLM and embedding fixtures |
 
-**Guardrails unit result: 428 passed in 10.25s.**
+**Latest Guardrails unit result: 432 passed in 44.95s.**
 
 **Guardrails integration result: 4 passed.**
 
@@ -138,6 +140,6 @@ pytest tests/unit/retrieval -v
 
 ## 7. Overall conclusion
 
-The latest shared evidence confirms **562 unit tests passed**, including **428 Guardrails unit tests**. In addition, **4 Guardrails pipeline integration tests** and **12 safety regression tests** passed.
+The latest shared Guardrails execution confirms **432 Guardrails unit tests passed**, including the newly separated input-toxicity (11 tests) and output-toxicity (8 tests) suites. The archive also retains a previously recorded aggregate of **562 unit tests**, plus previously recorded results of **4 Guardrails pipeline integration tests** and **12 safety regression tests**. The full unit aggregate, integration suite, and regression suite have not been rerun after the latest toxicity-module changes.
 
 The API suite and integration tests 01–05 are not counted as current verified results because a fresh run against the latest code was not supplied. A full `pytest tests -v` run is needed before reporting a current total for the entire test directory.

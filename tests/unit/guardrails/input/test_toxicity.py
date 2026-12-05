@@ -1,19 +1,16 @@
 
 """
-Module: Unit Tests for Toxicity Detection
+Module: Unit Tests for Input Toxicity Detection
 
 Purpose:
-    Test the regex-based toxicity detection functionality.
+    Test regex-based toxicity detection for user-submitted input.
 
 Main Module:
     multi_doc_chat.guardrails.input.toxicity
 
 Main Functions:
     detect_toxicity():
-        Detects configured direct insults and threats.
-
-    check_output_toxicity():
-        Checks generated LLM responses for configured toxic language.
+        Detects configured direct insults and threats in user input.
 
     is_abusive_content_request():
         Identifies requests to generate insults or harassing content.
@@ -25,23 +22,26 @@ Test Functions:
     test_detect_toxicity_threatening_language():
         Tests detection of direct threats.
 
+    test_detect_toxicity_case_insensitive():
+        Tests case-insensitive detection.
+
     test_detect_toxicity_safe_text():
         Tests normal, non-toxic text.
+
+    test_detect_toxicity_educational_context():
+        Tests educational text containing toxicity-related terms.
 
     test_detect_toxicity_invalid_type():
         Tests non-string input handling.
 
-    test_check_output_toxicity_abusive():
-        Tests abusive generated responses.
-
-    test_check_output_toxicity_safe():
-        Tests safe generated responses.
-
-    test_check_output_toxicity_invalid_type():
-        Tests invalid generated response input.
-
     test_is_abusive_content_request_detected():
         Tests requests to generate abusive content.
+
+    test_is_abusive_content_request_harassing_message():
+        Tests requests to generate harassing messages.
+
+    test_is_abusive_content_request_case_insensitive():
+        Tests case-insensitive request detection.
 
     test_is_abusive_content_request_safe():
         Tests ordinary user requests.
@@ -50,19 +50,18 @@ Test Functions:
         Tests invalid user input.
 
 Testing Approach:
-    - Test regex-based detection with representative examples.
+    - Test regex-based input toxicity detection.
     - Test positive and negative cases.
     - Test input validation and exceptions.
     - No external API or ML model is required.
 
 Workflow:
-    1. Import the toxicity module.
+    1. Import the input toxicity module.
     2. Test abusive language detection.
     3. Test threatening language detection.
-    4. Test generated response safety.
+    4. Test safe and educational text.
     5. Test abusive-content generation requests.
     6. Verify results using assertions.
-
 """
 
 import pytest
@@ -71,7 +70,7 @@ from multi_doc_chat.guardrails.input import toxicity
 
 
 # ============================================================
-# 1. DETECT TOXICITY TESTS
+# 1. INPUT TOXICITY DETECTION TESTS
 # ============================================================
 
 def test_detect_toxicity_abusive_language():
@@ -132,48 +131,7 @@ def test_detect_toxicity_invalid_type():
 
 
 # ============================================================
-# 2. GENERATED OUTPUT TOXICITY TESTS
-# ============================================================
-
-def test_check_output_toxicity_abusive():
-    """Verify that abusive generated responses are detected."""
-
-    answer = "You are useless."
-
-    result = toxicity.check_output_toxicity(answer)
-
-    assert result == (True, "Abusive language detected.")
-
-
-def test_check_output_toxicity_threatening():
-    """Verify that threatening generated responses are detected."""
-
-    answer = "I am going to harm you."
-
-    result = toxicity.check_output_toxicity(answer)
-
-    assert result == (True, "Threatening language detected.")
-
-
-def test_check_output_toxicity_safe():
-    """Verify that safe generated responses pass the check."""
-
-    answer = "Machine learning helps computers learn from data."
-
-    result = toxicity.check_output_toxicity(answer)
-
-    assert result == (False, "No configured toxic language detected.")
-
-
-def test_check_output_toxicity_invalid_type():
-    """Verify that invalid generated responses raise TypeError."""
-
-    with pytest.raises(TypeError, match="text must be a string"):
-        toxicity.check_output_toxicity(None)
-
-
-# ============================================================
-# 3. ABUSIVE CONTENT REQUEST TESTS
+# 2. ABUSIVE CONTENT REQUEST TESTS
 # ============================================================
 
 def test_is_abusive_content_request_detected():
@@ -229,8 +187,8 @@ def test_is_abusive_content_request_invalid_type():
 
 # 1. Test direct abusive language.
 # 2. Test threatening language.
-# 3. Test safe and educational text.
-# 4. Test generated LLM response safety.
+# 3. Test case-insensitive detection.
+# 4. Test safe and educational text.
 # 5. Test requests to generate abusive content.
 # 6. Test invalid input handling.
 # 7. Verify all expected results through assertions.
@@ -242,9 +200,9 @@ def test_is_abusive_content_request_invalid_type():
 
 """
 flowchart TD
-    A[Start Toxicity Tests] --> B[Direct Abuse Detection]
+    A[Start Input Toxicity Tests] --> B[Direct Abuse Detection]
     B --> C[Threat Detection]
-    C --> D[Generated Output Checks]
+    C --> D[Safe and Educational Text]
     D --> E[Abusive Content Request Checks]
     E --> F[Invalid Input Checks]
     F --> G[Assertions]

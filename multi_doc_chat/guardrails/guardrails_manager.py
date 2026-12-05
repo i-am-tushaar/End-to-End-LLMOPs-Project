@@ -44,10 +44,9 @@ from multi_doc_chat.guardrails.input.prompt_injection import (
 from multi_doc_chat.guardrails.input.toxicity import (
     detect_toxicity,
     is_abusive_content_request,
-    check_output_toxicity,
 )
 
-from multi_doc_chat.guardrails.input.scope_validation import (
+from multi_doc_chat.guardrails.intermediate.scope_validation import(
     classify_scope,
     get_scope_response,
 )
@@ -66,6 +65,10 @@ from multi_doc_chat.guardrails.intermediate.pii_filtering import (
 
 from multi_doc_chat.guardrails.output.hallucination_check import (
     check_hallucination,
+)
+
+from multi_doc_chat.guardrails.output.output_toxicity import (
+    check_output_toxicity,
 )
 
 from multi_doc_chat.guardrails.output.output_safety import (
@@ -248,7 +251,7 @@ class GuardrailsManager:
                 print("Error type:", type(error).__name__)
                 print("Error details:", repr(error))
                 print("============================================\n")
-                
+
                 return {
                     "passed": False,
                     "stage": "intermediate",

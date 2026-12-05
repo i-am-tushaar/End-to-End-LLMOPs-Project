@@ -25,10 +25,14 @@ tests-results/
 
 ## Latest verified evidence
 
-- Unit tests: **562 passed in 11.57s**
-- Guardrails unit tests: **428 passed in 10.25s** (included in the 562 unit tests)
-- Prompt unit tests: **10 passed in 0.18s** (included in the 562 unit tests)
+- Latest Guardrails unit tests: **432 passed in 44.95s**
+- Input toxicity focused tests: **11 passed in 0.42s** (included in the 432)
+- Output toxicity focused tests: **8 passed in 0.17s** (included in the 432)
+- Previously recorded full unit run: **562 passed in 11.57s** (not rerun after the latest Guardrails changes)
+- Previously recorded prompt unit tests: **10 passed in 0.18s**
 - Guardrails pipeline integration: **4 passed**
 - Safety regression: **12 passed**
 
-Older API and integration reports are retained for reference. They are not presented as current until rerun against the latest code.
+Older API and integration reports are retained for reference. They are not presented as current until rerun against the latest code. The 562-test aggregate is also historical relative to the latest toxicity-module split; no new full-unit aggregate is claimed.
+
+See [GUARDRAILS_TEST_RESULTS.md](guardrails_test_results/GUARDRAILS_TEST_RESULTS.md) for the updated input/output toxicity architecture and test evidence.

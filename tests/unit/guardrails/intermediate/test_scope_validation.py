@@ -8,7 +8,7 @@ These tests verify classification result validation, JSON extraction,
 LLM interaction, and generation of scope-specific instructions.
 
 Main Module:
-multi_doc_chat.guardrails.input.scope_validation
+multi_doc_chat.guardrails.intermediate.scope_validation
 
 Main Functions:
 1. validate_scope_result():
@@ -56,7 +56,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from multi_doc_chat.guardrails.input import scope_validation
+from multi_doc_chat.guardrails.intermediate import scope_validation
 
 
 # ============================================================

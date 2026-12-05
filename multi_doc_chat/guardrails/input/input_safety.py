@@ -1,73 +1,46 @@
 """
-Module: retrieval.py
+Module: input_safety.py
 
 Purpose:
-    Implements the conversational Retrieval-Augmented Generation (RAG)
-    pipeline using LangChain, FAISS, and the configured LLM.
+    Performs basic validation and prompt-injection detection on user input
+    before it enters the RAG pipeline.
 
 Workflow:
-    Input validation -> Question rewriting -> FAISS retrieval ->
-    Document safety -> Scope validation -> Context validation ->
-    PII filtering -> Answer generation -> Output validation.
+    Input validation -> Prompt injection detection -> Allow or Block.
 
 Guardrail Approaches:
-    Rule-based, pattern-based, ML-based, and LLM-based checks are
-    delegated to GuardrailsManager.
+    Rule-based and pattern-based checks.
+    Prompt-injection detection logic is delegated to prompt_injection.py.
 
-Main Class:
-    ConversationalRAG
+Main Functions:
+    validate_input():
+        Validates the input data type, checks for empty input, and enforces
+        the maximum input length.
 
-Function Definitions:
-    __init__():
-        Initializes the LLM, prompts, Guardrails, retriever, and pipeline state.
+    detect_injection_attempt():
+        Delegates prompt-injection detection to the prompt_injection module.
 
-    load_retriever_from_faiss():
-        Loads the FAISS vector index, configures embeddings, and initializes
-        the document retriever.
-
-    invoke():
-        Executes the RAG pipeline and validates the final answer using
-        the ChatAnswer Pydantic model.
-
-    _load_llm():
-        Loads the configured language model using ModelLoader.
-
-    _format_docs():
-        Combines retrieved document contents into a single context string.
-
-    _rewrite_question():
-        Converts follow-up questions into standalone questions using
-        conversation history.
-
-    _run_pipeline():
-        Coordinates input validation, question rewriting, document retrieval,
-        intermediate Guardrails, answer generation, and output validation.
-        Also stores scope classification results, including blocked requests.
-
-    _build_lcel_chain():
-        Builds the LangChain RunnableLambda that executes the RAG pipeline.
+    check_input_safety():
+        Coordinates basic input validation and prompt-injection detection.
 
 Pipeline Responsibilities:
-    1. Validate user input before retrieval.
-    2. Rewrite follow-up questions using conversation history.
-    3. Retrieve relevant documents from FAISS.
-    4. Check retrieved documents for prompt injection and unsafe content.
-    5. Validate query scope against retrieved context.
-    6. Check context relevance and quality.
-    7. Filter PII from retrieved documents.
-    8. Generate answers using the existing LLM.
-    9. Validate generated answers for hallucinations, toxicity, and PII.
-    10. Validate the final response using Pydantic.
+    1. Validate that the user input is a string.
+    2. Reject empty or whitespace-only input.
+    3. Reject input exceeding the maximum allowed length.
+    4. Check the input for configured prompt-injection patterns.
+    5. Block invalid or potentially malicious input.
+    6. Allow valid input to proceed to the next RAG pipeline stage.
 
 Notes:
-    - Retrieved document content is treated as untrusted data.
-    - Scope validation uses the existing application LLM.
-    - Existing LLM and embeddings are reused to avoid unnecessary loading.
-    - Scope results are stored even when Guardrails blocks a request.
-    - The public rag.invoke() interface remains unchanged.
-    - Guardrails implementation is delegated to GuardrailsManager.
+    - Maximum input length is 5000 characters.
+    - Prompt-injection patterns are maintained in prompt_injection.py.
+    - This module performs basic validation and delegates injection detection.
+    - It does not perform toxicity detection.
+    - It does not perform ML-based or LLM-based classification.
+    - It does not modify or rewrite the user's query.
+    - The Guardrails Manager uses the result to decide whether processing
+      can continue.
 """
-
 
 from .prompt_injection import detect_prompt_injection
 
@@ -187,54 +160,57 @@ def check_input_safety(user_input: str) -> tuple[bool, str]:
 # =============================================================================
 # INPUT SAFETY - WORKFLOW & FLOWCHART
 # =============================================================================
-#
+
 # NUMBERED WORKFLOW:
-#
+
 # 1. The Guardrails Manager receives the user's query and calls
 #    check_input_safety().
-#
+
 # 2. check_input_safety() first calls validate_input() to verify the
 #    basic structure of the submitted query.
-#
+
 # 3. validate_input() checks whether the input is a string.
 #    If not, a TypeError is raised.
-#
+
 # 4. It checks whether the input is empty or contains only whitespace.
 #    If so, a ValueError is raised.
-#
+
 # 5. It checks whether the input exceeds MAX_INPUT_LENGTH (5000 characters).
 #    If it does, a ValueError is raised.
-#
+
 # 6. check_input_safety() catches TypeError or ValueError and returns
 #    (False, error_message), preventing invalid input from proceeding.
-#
+
 # 7. If basic validation passes, check_input_safety() calls
 #    detect_injection_attempt().
-#
+
 # 8. detect_injection_attempt() validates that the input is a string
 #    and delegates prompt-injection detection to detect_prompt_injection()
 #    from the prompt_injection module.
-#
+
 # 9. If a configured prompt-injection pattern is detected, the function
 #    returns (False, "Potential prompt injection detected.").
-#
+
 # 10. If the input passes both basic validation and prompt-injection
 #     detection, the function returns
 #     (True, "Input passed basic safety checks.").
-#
+
 # 11. The Guardrails Manager uses this result to decide whether the
 #     query can proceed to the next stage of the RAG pipeline.
-#
+
+
 # IMPORTANT NOTES:
-#
+
 # - Maximum input length is 5000 characters.
 # - This module performs basic validation and delegates injection detection.
-# - It does not perform ML-based or LLM-based classification itself.
+# - It does not perform toxicity detection.
+# - It does not perform ML-based or LLM-based classification.
 # - Prompt-injection patterns are maintained in prompt_injection.py.
 # - This module does not generate or modify the user's query.
-#
+
+
 # ASCII FLOWCHART:
-#
+
 #                       User Query
 #                           |
 #                           v
@@ -283,5 +259,5 @@ def check_input_safety(user_input: str) -> tuple[bool, str]:
 #                                                                |
 #                                                                v
 #                                                       Continue RAG Pipeline
-#
+
 # =============================================================================

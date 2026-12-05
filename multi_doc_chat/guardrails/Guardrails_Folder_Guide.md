@@ -101,9 +101,12 @@ model has been configured.
                                                      claims are supported by
                                                      retrieved evidence
 
-  Output safety           `output_safety.py`,        Check output toxicity,
-                          `toxicity.py`              refuse sensitive
-                                                     extraction requests,
+  Output toxicity         `output_toxicity.py`       Check generated answers
+                                                     for configured abusive
+                                                     or threatening patterns
+
+  Output safety           `output_safety.py`          Refuse sensitive
+                                                     extraction requests
                                                      and redact supported
                                                      PII
 
@@ -116,18 +119,18 @@ model has been configured.
 
 ``` text
 guardrails/
-├── __init__.py
-├── input_safety.py
-├── prompt_injection.py
-├── toxicity.py
-├── scope_validation.py
-├── document_safety.py
-├── context_validation.py
-├── pii_filtering.py
-├── hallucination_check.py
-├── output_safety.py
-├── pii_detection.py
+├── input/
+│   └── toxicity.py
+├── output/
+│   ├── output_safety.py
+│   ├── output_toxicity.py
+│   ├── pii_detection.py
+│   └── hallucination_check.py
 └── guardrails_manager.py
+
+Other input and intermediate guardrail modules remain in their respective
+stage folders. The tree above highlights the toxicity and output modules
+relevant to this guide update.
 ```
 
 Each module has a focused responsibility. `guardrails_manager.py`
@@ -207,28 +210,30 @@ classifies content as `SAFE`, `PROMPT_INJECTION`, or `JAILBREAK`.
 ML/LLM checks run only when configured and supplied. Retrieved-content
 checking is rule-based.
 
-### 5.3 `toxicity.py` - Toxicity and Abusive Content Checks
+### 5.3 `input/toxicity.py` - Input Toxicity and Abusive-Request Checks
 
-**Purpose:** Detect selected abusive or threatening language and
-requests to generate abusive or harassing messages.
+**Purpose:** Screen user-submitted text before retrieval or generation.
+This module is only for input-side checks.
 
   -----------------------------------------------------------------------
   Function                            What it does
   ----------------------------------- -----------------------------------
   `detect_toxicity()`                 Checks predefined abusive and
-                                      threatening patterns
-
-  `check_output_toxicity()`           Applies the toxicity check to
-                                      generated output
+                                      threatening language patterns in
+                                      the user's input
 
   `is_abusive_content_request()`      Checks whether the user is
-                                      requesting abusive or harassing
-                                      content
+                                      requesting abusive, insulting, or
+                                      harassing content
   -----------------------------------------------------------------------
 
-**Output:** A boolean decision and, where applicable, a reason. This
-implementation is pattern-based; it does not run a separate ML or Groq
-toxicity classifier.
+**Output:** A boolean decision and reason. This implementation uses
+predefined regular-expression patterns. It does not run a separate ML
+or Groq toxicity classifier.
+
+**Important:** Generated-answer toxicity is handled separately by
+`output/output_toxicity.py`. Keeping the two modules separate makes the
+input and output responsibilities clear.
 
 ### 5.4 `scope_validation.py` - Query Scope Classification
 
@@ -455,11 +460,38 @@ recognizable labels, so false positives and missed values are possible.
                                         PII-redacted answer
   -------------------------------------------------------------------------
 
-**Output:** A fixed safe-refusal message or a redacted answer. Toxicity
-and hallucination checks are separate modules coordinated by the
-manager.
+**Output:** A fixed safe-refusal message or a redacted answer.
+`output_safety.py` does not perform toxicity detection. Generated-answer
+toxicity is handled by `output_toxicity.py`, while hallucination/evidence
+assessment is handled by `hallucination_check.py`. These checks are
+coordinated by the manager.
 
-### 5.11 `guardrails_manager.py` - Central Orchestrator
+### 5.11 `output_toxicity.py` - Generated-Answer Toxicity Detection
+
+**Purpose:** Check the LLM-generated answer for configured abusive or
+threatening language before the answer is returned.
+
+  -----------------------------------------------------------------------
+  Function                            What it does
+  ----------------------------------- -----------------------------------
+  `detect_output_toxicity()`          Checks generated text against
+                                      predefined abusive and threatening
+                                      patterns
+
+  `check_output_toxicity()`            Public check used by the
+                                      `GuardrailsManager`; delegates to
+                                      `detect_output_toxicity()`
+  -----------------------------------------------------------------------
+
+**Output:** A boolean decision and reason, such as
+`"Abusive language detected."` or
+`"No configured toxic language detected."`
+
+This module uses pattern-based checks. It does not load a separate ML
+model or call Groq. The output patterns are maintained independently
+from the input toxicity module so input checks remain unchanged.
+
+### 5.12 `guardrails_manager.py` - Central Orchestrator
 
 **Purpose:** Coordinate individual checks into input, intermediate, and
 output stages.
@@ -612,9 +644,9 @@ decision and supporting details.
 6.  **PII limitations:** Regex and NER identify likely
     patterns/entities, not verified identity information. False
     positives and missed values are possible.
-7.  **Toxicity limitations:** The current toxicity implementation uses
-    predefined patterns; it is not a comprehensive semantic toxicity
-    classifier.
+7.  **Toxicity limitations:** Both input and output toxicity checks use
+    predefined patterns. They are not comprehensive semantic toxicity
+    classifiers and may miss indirect or context-dependent abusive content.
 8.  **Refusal result:** A sensitive extraction request can produce the
     fixed refusal from `output_safety.py`; the manager currently returns
     it through its successful output path.
@@ -641,7 +673,26 @@ The next step is to verify each module and then the complete workflow.
 Tests should verify not only the final decision, but also reasons,
 categories, redacted content, and stage behaviour.
 
-## 10. Summary
+## 10. Testing and Latest Verification Results
+
+The toxicity split was verified with dedicated unit tests and the
+complete Guardrails test directory.
+
+| Test area | Test file | Result |
+|---|---|---:|
+| Input toxicity | `tests/unit/guardrails/input/test_toxicity.py` | 11 passed |
+| Output toxicity | `tests/unit/guardrails/output/test_output_toxicity.py` | 8 passed |
+| Complete Guardrails suite | `pytest tests/unit/guardrails -v` | 432 passed |
+
+**Latest recorded complete Guardrails run:** 432 passed in 44.95 seconds,
+with no failures.
+
+The manager integration tests also passed, including output-toxicity
+failure handling and successful output-path tests. The results above
+reflect the recorded run after separating input and output toxicity.
+They are not a claim that the entire project test suite was rerun.
+
+## 11. Summary
 
 The Guardrails folder adds a safety layer around the multi-document RAG
 workflow:
@@ -656,5 +707,6 @@ workflow:
 
 The design separates responsibilities into modules, combines rule-based
 checks with optional ML/LLM checks, and reuses the application's
-configured models. The next development activity is to verify the
-behaviour through unit, integration, and regression tests.
+configured models. Input toxicity and generated-output toxicity now have
+separate modules and separate unit-test files. The latest recorded
+Guardrails test run passed all 432 tests.

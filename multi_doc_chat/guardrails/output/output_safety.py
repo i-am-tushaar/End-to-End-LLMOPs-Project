@@ -26,7 +26,9 @@ Note:
     This module uses pii_detection.py for PII detection.
     Detection is pattern-based and depends on the categories supported
     by that module.
-    Toxicity detection and hallucination checking are handled separately.
+
+    Output toxicity detection is handled separately by output_toxicity.py.
+    Hallucination checking is handled by the evaluation module.
 """
 
 import re
@@ -257,6 +259,6 @@ def apply_output_safety(user_input: str, answer: str) -> str:
 #
 # - PII detection is delegated to pii_detection.py.
 # - This module performs pattern-based detection and redaction.
-# - Toxicity and hallucination checks are handled separately.
-#
+# - Output toxicity detection is handled by output_toxicity.py.
+# - Hallucination checking is handled by the evaluation module.
 # =============================================================================

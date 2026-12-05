@@ -18,11 +18,11 @@ The checks run at three points:
 
 ```text
 USER QUESTION
-   → INPUT GUARDRAILS: validation and length, prompt injection or jailbreak, abusive request and toxicity
+   → INPUT GUARDRAILS: validation and length, prompt injection or jailbreak, abusive request and input toxicity
    → DOCUMENT RETRIEVAL
    → INTERMEDIATE GUARDRAILS: document safety, scope classification, context quality, PII filtering
    → LLM ANSWER GENERATION
-   → OUTPUT GUARDRAILS: evidence check, toxicity, sensitive extraction refusal, PII redaction
+   → OUTPUT GUARDRAILS: evidence check, output toxicity, sensitive extraction refusal, PII redaction
    → SAFE ANSWER
 ```
 
@@ -32,19 +32,17 @@ A failed check can stop processing at its stage. Some checks are optional and ru
 
 ```text
 guardrails/
-├── __init__.py
-├── input_safety.py          basic input validation
-├── prompt_injection.py      injection and jailbreak detection
-├── toxicity.py              abusive and threatening content
-├── scope_validation.py      in scope, out of scope or mixed
-├── document_safety.py       security checks on retrieved documents
-├── context_validation.py    context quality and relevance
-├── pii_filtering.py         PII redaction in retrieved documents
-├── hallucination_check.py   answer versus evidence
-├── output_safety.py         final refusal and PII redaction
-├── pii_detection.py         regex PII detection utility
-└── guardrails_manager.py    coordinates everything
+├── input/
+│   └── toxicity.py              input toxicity and abusive request checks
+├── output/
+│   ├── output_safety.py         final refusal and PII redaction
+│   ├── output_toxicity.py       toxicity in the generated answer
+│   ├── pii_detection.py         regex PII detection utility
+│   └── hallucination_check.py   answer versus evidence
+└── guardrails_manager.py        coordinates everything
 ```
+
+This tree shows the modules touched by the toxicity split. The other modules (`input_safety.py`, `prompt_injection.py`, `scope_validation.py`, `document_safety.py`, `context_validation.py`, `pii_filtering.py`) sit in their own stage folders.
 
 Each module has one job. `guardrails_manager.py` runs them in the three stages.
 
@@ -54,15 +52,18 @@ Each module has one job. `guardrails_manager.py` runs them in the three stages.
 |---|---|---|
 | `input_safety.py` | Input | Rejects input that is not a string, is empty or exceeds 5,000 characters, then runs an initial injection check. `validate_input()` raises `TypeError` or `ValueError` |
 | `prompt_injection.py` | Input and documents | Detects attempts to override instructions or manipulate the model. See the methods below |
-| `toxicity.py` | Input and output | Detects selected abusive or threatening language and requests to generate harassing content. Pattern based only, with no ML or Groq classifier |
+| `input/toxicity.py` | Input | `detect_toxicity()` finds abusive or threatening language in the question. `is_abusive_content_request()` finds requests to produce insulting or harassing content |
 | `scope_validation.py` | Intermediate | Uses the LLM to classify the question against the retrieved context as `IN_SCOPE`, `OUT_OF_SCOPE` or `MIXED_SCOPE`, then validates the JSON reply. The prompt treats document text as untrusted |
 | `document_safety.py` | Intermediate | Checks each retrieved document with rules, then optional ML and LLM checks, and splits them into safe and blocked |
 | `context_validation.py` | Intermediate | Checks documents exist, have enough content and count, are relevant and sufficient |
 | `pii_filtering.py` | Intermediate | Redacts email, phone, Aadhaar like, PAN like and credit card like values in documents. Optional spaCy NER finds person and location names |
 | `hallucination_check.py` | Output | Uses the LLM to compare the answer's claims with the retrieved evidence. Status: `SUPPORTED`, `PARTIALLY_SUPPORTED`, `UNSUPPORTED` or `EVALUATION_ERROR` |
-| `output_safety.py` | Output | Returns a fixed refusal for requests that try to extract sensitive personal data, otherwise redacts PII in the answer |
+| `output_toxicity.py` | Output | `check_output_toxicity()` (used by the manager) calls `detect_output_toxicity()` to check the answer for abusive or threatening patterns. Returns a decision and a reason |
+| `output_safety.py` | Output | Returns a fixed refusal for requests that try to extract sensitive personal data, otherwise redacts PII in the answer. It does **not** check toxicity |
 | `pii_detection.py` | Utility | Regex detection of emails, Aadhaar like and PAN like numbers, phone numbers and addresses that follow recognized labels. Used by `output_safety.py` |
 | `guardrails_manager.py` | All | Central coordinator (section 6) |
+
+**Why toxicity is split in two:** Input and output toxicity now live in separate modules (`input/toxicity.py` and `output/output_toxicity.py`) with separate test files. Their patterns are kept independently, so changing one never changes the other. Both are pattern based, with no ML or Groq classifier.
 
 **Prompt injection methods** (`prompt_injection.py`):
 
@@ -145,11 +146,13 @@ Every check returns a decision plus details such as a reason, category, confiden
 3. **Scope needs an LLM:** The manager skips scope classification when none is supplied.
 4. **Evidence policy gap:** The manager stops only on `EVALUATION_ERROR`. It does **not** block `UNSUPPORTED` or `PARTIALLY_SUPPORTED` answers, which are returned only as diagnostics. Review this policy and cover it with tests.
 5. **PII:** Regex and NER find likely patterns, not verified identity data. False positives and misses are possible. Address detection needs recognizable labels.
-6. **Toxicity:** Predefined patterns only, not a full semantic classifier.
+6. **Toxicity:** Input and output checks use predefined patterns, not a semantic classifier, so they may miss indirect or context dependent abuse.
 7. **Refusal path:** A sensitive extraction request returns the fixed refusal through the manager's normal success path.
 8. **Evidence checks:** They estimate support from the supplied context. They cannot prove truth beyond that context.
 
-## 8. Testing Plan
+## 8. Testing
+
+**Test plan:**
 
 1. **Unit tests:** Test each module with safe, unsafe, empty, malformed and boundary inputs.
 2. **Mock models:** Mock LLM, embedding and classifier replies so tests are repeatable and need no API.
@@ -159,9 +162,17 @@ Every check returns a decision plus details such as a reason, category, confiden
 
 Tests should check reasons, categories, redacted content and stage behavior, not only the final pass or fail.
 
-## 9. Summary
+**Latest recorded results** (after splitting input and output toxicity):
 
-Guardrails add a safety layer around the RAG workflow.
+| Test area | File or command | Result |
+|---|---|---:|
+| Input toxicity | `tests/unit/guardrails/input/test_toxicity.py` | 11 passed |
+| Output toxicity | `tests/unit/guardrails/output/test_output_toxicity.py` | 8 passed |
+| Complete guardrails suite | `pytest tests/unit/guardrails -v` | 432 passed in 44.95 seconds |
+
+The manager integration tests also passed, including output toxicity failure handling and the successful output path. This covers the guardrails tests only, not a rerun of the whole project suite.
+
+## 9. Summary
 
 | When | What happens |
 |---|---|
@@ -170,4 +181,4 @@ Guardrails add a safety layer around the RAG workflow.
 | After generation | The answer is checked for evidence support and toxicity, then refused or redacted if needed |
 | Throughout | `GuardrailsManager` coordinates the checks and returns diagnostics |
 
-The design gives each module one job, combines rule checks with optional ML and LLM checks, and reuses the app's configured models. The next step is to verify the behavior with unit, integration and regression tests.
+The design gives each module one job, combines rule checks with optional ML and LLM checks, and reuses the app's configured models. Input and output toxicity now have separate modules and separate tests, and the latest recorded guardrails run passed all 432 tests.

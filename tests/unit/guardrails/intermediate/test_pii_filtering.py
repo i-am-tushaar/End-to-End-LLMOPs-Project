@@ -1,49 +1,34 @@
 
 """
-Module: test_pii_filtering.py
+MODULE: test_pii_filtering.py
 
-Purpose:
-    Unit tests for the PII filtering module.
+PURPOSE:
+    Test PII detection, redaction, and document filtering.
 
-Main Module:
-    multi_doc_chat.guardrails.intermediate.pii_filtering
+FUNCTION / FIXTURE DEFINITIONS:
+    sample_text()                  - Provides text containing multiple PII types.
+    safe_text()                    - Provides text without PII.
+    sample_document()              - Provides a LangChain Document.
+    mock_ner_entities()            - Creates mock PERSON, LOCATION, and ORG entities.
+    clear_ner_cache()              - Clears the cached spaCy model between tests.
 
-Main Functions Under Test:
-    _load_ner_model()
-        Loads and caches the optional spaCy NER model.
+    test_load_ner_model_success()  - Tests successful spaCy model loading.
+    test_load_ner_model_unavailable() - Tests fallback when spaCy is unavailable.
+    test_detect_pii_with_ner()     - Tests NER detection.
+    test_detect_pii_regex_patterns() - Tests supported regex patterns.
+    test_detect_pii_invalid_input() - Tests invalid and empty inputs.
+    test_detect_pii_overlap_priority() - Tests overlap handling.
+    test_redact_pii()              - Tests PII replacement.
+    test_filter_document_pii()     - Tests single-document filtering.
+    test_filter_documents_pii()    - Tests batch filtering.
 
-    _detect_pii_with_ner()
-        Detects PERSON and LOCATION entities using spaCy.
-
-    detect_pii()
-        Detects sensitive information using regex and optional NER.
-
-    redact_pii()
-        Replaces detected PII with category-based placeholders.
-
-    filter_document_pii()
-        Filters PII from a string or LangChain Document.
-
-    filter_documents_pii()
-        Filters multiple documents and returns aggregate results.
-
-Testing Approach:
-    - pytest for test execution.
-    - monkeypatch for replacing optional NER dependencies.
-    - MagicMock for simulating spaCy model behavior.
-    - LangChain Document for document filtering tests.
-    - No real model downloads or external API calls.
-
-Test Coverage:
-    1. Regex-based PII detection.
-    2. Optional spaCy NER detection.
-    3. Invalid and empty input handling.
-    4. Overlapping detection handling.
-    5. PII redaction.
-    6. Single-document filtering.
-    7. Multiple-document filtering.
+NOTES:
+    - spaCy is mocked. No model download is required.
+    - Tests use the actual pii_filtering implementation.
+    - Original LangChain Documents must remain unchanged.
 """
 
+import sys
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -54,28 +39,39 @@ from multi_doc_chat.guardrails.intermediate import pii_filtering
 
 
 # ============================================================
-# 1. TEST FIXTURES
+# 1. FIXTURES
 # ============================================================
+
+@pytest.fixture(autouse=True)
+def clear_ner_cache():
+    """Clear the cached NER model before and after each test."""
+    # 1. Clear any model cached by a previous test.
+    pii_filtering._load_ner_model.cache_clear()
+
+    yield
+
+    # 2. Clear the cache after the test.
+    pii_filtering._load_ner_model.cache_clear()
+
 
 @pytest.fixture
 def sample_text():
-    """Text containing multiple types of PII."""
+    """Provide text containing different PII categories."""
     return (
         "Contact tushar@example.com or call 9876543210. "
-        "Aadhaar: 1234 5678 9012. "
-        "PAN: ABCDE1234F."
+        "Aadhaar: 1234 5678 9012. PAN: ABCDE1234F."
     )
 
 
 @pytest.fixture
 def safe_text():
-    """Text without identifiable PII."""
+    """Provide text without detectable PII."""
     return "Machine learning helps computers learn from data."
 
 
 @pytest.fixture
 def sample_document():
-    """LangChain Document containing PII and metadata."""
+    """Provide a LangChain Document containing PII and metadata."""
     return Document(
         page_content="Contact tushar@example.com for assistance.",
         metadata={"source": "customer.pdf", "page": 1},
@@ -83,162 +79,173 @@ def sample_document():
 
 
 @pytest.fixture
-def mock_ner_model():
-    """Mock spaCy model returning PERSON and LOCATION entities."""
+def mock_ner_entities():
+    """Create mock spaCy entities for PERSON, LOCATION, and ORG."""
+    # 1. Create a person entity.
     person = SimpleNamespace(
-        text="Tushar",
-        label_="PERSON",
-        start_char=0,
-        end_char=6,
+        text="Tushar", label_="PERSON", start_char=0, end_char=6
     )
 
+    # 2. Create a location entity.
     location = SimpleNamespace(
-        text="Lucknow",
-        label_="GPE",
-        start_char=14,
-        end_char=21,
+        text="Lucknow", label_="GPE", start_char=16, end_char=23
     )
 
-    ignored_entity = SimpleNamespace(
-        text="Artificial Intelligence",
-        label_="ORG",
-        start_char=30,
-        end_char=53,
+    # 3. Create an unsupported organization entity.
+    organization = SimpleNamespace(
+        text="OpenAI", label_="ORG", start_char=28, end_char=34
     )
 
-    mock_doc = SimpleNamespace(
-        ents=[person, location, ignored_entity]
-    )
-
-    model = MagicMock(return_value=mock_doc)
-    return model
+    # 4. Return all entities in a mock spaCy document.
+    return SimpleNamespace(ents=[person, location, organization])
 
 
 # ============================================================
 # 2. NER MODEL LOADING TESTS
 # ============================================================
 
+# Test 1: Verify successful spaCy model loading.
 def test_load_ner_model_success(monkeypatch):
-    """Verify that spaCy model loading succeeds."""
+    """Verify that the spaCy model is loaded successfully."""
 
-    mock_spacy = MagicMock()
+    # 1. Create a mock spaCy model and module.
     expected_model = MagicMock()
-
+    mock_spacy = MagicMock()
     mock_spacy.load.return_value = expected_model
 
-    monkeypatch.setattr(
-        "spacy.load",
-        mock_spacy.load,
-        raising=False,
-    )
+    # 2. Replace the spaCy module with the mock.
+    monkeypatch.setitem(sys.modules, "spacy", mock_spacy)
 
-    # Replace the import inside the target module.
-    monkeypatch.setattr(
-        pii_filtering,
-        "_load_ner_model",
-        lambda: expected_model,
-    )
-
+    # 3. Load the model through the actual function.
     result = pii_filtering._load_ner_model()
 
+    # 4. Verify the model and loading call.
     assert result is expected_model
+    mock_spacy.load.assert_called_once_with("en_core_web_sm")
 
 
-def test_detect_pii_with_ner_model_unavailable(monkeypatch):
-    """Verify that missing spaCy model returns an empty list."""
+# Test 2: Verify fallback when spaCy cannot be imported.
+def test_load_ner_model_unavailable(monkeypatch):
+    """Verify that unavailable spaCy returns None."""
 
-    monkeypatch.setattr(
-        pii_filtering,
-        "_load_ner_model",
-        lambda: None,
-    )
+    # 1. Simulate spaCy import failure.
+    def mock_import_error(name, *args, **kwargs):
+        if name == "spacy":
+            raise ImportError("spaCy not installed")
+        return original_import(name, *args, **kwargs)
 
+    original_import = __import__
+    monkeypatch.setattr("builtins.__import__", mock_import_error)
+
+    # 2. Attempt to load the model.
+    result = pii_filtering._load_ner_model()
+
+    # 3. Verify the regex-only fallback.
+    assert result is None
+
+
+# Test 3: Verify fallback when the spaCy model is missing.
+def test_load_ner_model_missing_model(monkeypatch):
+    """Verify that a missing spaCy model returns None."""
+
+    # 1. Create a mock spaCy module that raises OSError.
+    mock_spacy = MagicMock()
+    mock_spacy.load.side_effect = OSError("Model not found")
+    monkeypatch.setitem(sys.modules, "spacy", mock_spacy)
+
+    # 2. Attempt to load the model.
+    result = pii_filtering._load_ner_model()
+
+    # 3. Verify the fallback result.
+    assert result is None
+
+
+# ============================================================
+# 3. NER DETECTION TESTS
+# ============================================================
+
+# Test 4: Verify PERSON and LOCATION detection.
+def test_detect_pii_with_ner(monkeypatch, mock_ner_entities):
+    """Verify that NER detects people and locations."""
+
+    # 1. Create a mock NER model.
+    mock_model = MagicMock(return_value=mock_ner_entities)
+
+    # 2. Replace the model loader.
+    monkeypatch.setattr(pii_filtering, "_load_ner_model", lambda: mock_model)
+
+    # 3. Run NER detection.
     result = pii_filtering._detect_pii_with_ner("Tushar lives in Lucknow.")
 
+    # 4. Verify supported entities.
+    assert len(result) == 2
+    assert result[0]["type"] == "PERSON"
+    assert result[1]["type"] == "LOCATION"
+    assert all(item["detected_by"] == "NER" for item in result)
+
+
+# Test 5: Verify unsupported entity types are ignored.
+def test_detect_pii_with_ner_ignores_organization(monkeypatch):
+    """Verify that unsupported ORG entities are ignored."""
+
+    # 1. Create a mock containing only an ORG entity.
+    entity = SimpleNamespace(
+        text="OpenAI", label_="ORG", start_char=0, end_char=6
+    )
+    mock_model = MagicMock(return_value=SimpleNamespace(ents=[entity]))
+
+    # 2. Replace the model loader.
+    monkeypatch.setattr(pii_filtering, "_load_ner_model", lambda: mock_model)
+
+    # 3. Run NER detection.
+    result = pii_filtering._detect_pii_with_ner("OpenAI")
+
+    # 4. Verify that no supported PII was detected.
     assert result == []
 
 
-def test_detect_pii_with_ner_person_and_location(
-    monkeypatch,
-    mock_ner_model,
-):
-    """Verify detection of PERSON and LOCATION entities."""
-
-    monkeypatch.setattr(
-        pii_filtering,
-        "_load_ner_model",
-        lambda: mock_ner_model,
-    )
-
-    text = "Tushar lives in Lucknow."
-
-    result = pii_filtering._detect_pii_with_ner(text)
-
-    assert len(result) == 2
-
-    assert result[0]["type"] == "PERSON"
-    assert result[0]["value"] == "Tushar"
-    assert result[0]["detected_by"] == "NER"
-
-    assert result[1]["type"] == "LOCATION"
-    assert result[1]["value"] == "Lucknow"
-
-
-def test_detect_pii_with_ner_ignores_other_entity_types(
-    monkeypatch,
-    mock_ner_model,
-):
-    """Verify that unsupported entity types are ignored."""
-
-    monkeypatch.setattr(
-        pii_filtering,
-        "_load_ner_model",
-        lambda: mock_ner_model,
-    )
-
-    result = pii_filtering._detect_pii_with_ner(
-        "Tushar lives in Lucknow."
-    )
-
-    assert all(
-        item["type"] != "ORG"
-        for item in result
-    )
-
-
+# Test 6: Verify descriptive prefixes are excluded from person names.
 def test_detect_pii_with_ner_removes_person_prefix(monkeypatch):
-    """Verify removal of descriptive prefixes from person names."""
+    """Verify that prefixes such as Customer are excluded."""
 
+    # 1. Create an entity containing a descriptive prefix.
     entity = SimpleNamespace(
-        text="Customer: Tushar",
-        label_="PERSON",
-        start_char=0,
-        end_char=16,
+        text="Customer: Tushar", label_="PERSON",
+        start_char=0, end_char=16,
     )
+    mock_model = MagicMock(return_value=SimpleNamespace(ents=[entity]))
 
-    mock_doc = SimpleNamespace(ents=[entity])
-    mock_model = MagicMock(return_value=mock_doc)
+    # 2. Replace the model loader.
+    monkeypatch.setattr(pii_filtering, "_load_ner_model", lambda: mock_model)
 
-    monkeypatch.setattr(
-        pii_filtering,
-        "_load_ner_model",
-        lambda: mock_model,
-    )
+    # 3. Detect the person entity.
+    result = pii_filtering._detect_pii_with_ner("Customer: Tushar")
 
-    result = pii_filtering._detect_pii_with_ner(
-        "Customer: Tushar"
-    )
-
-    assert len(result) == 1
+    # 4. Verify the extracted name and original text positions.
     assert result[0]["value"] == "Tushar"
     assert result[0]["start"] == 10
     assert result[0]["end"] == 16
 
 
+# Test 7: Verify unavailable NER returns an empty list.
+def test_detect_pii_with_ner_model_unavailable(monkeypatch):
+    """Verify that unavailable NER produces no detections."""
+
+    # 1. Simulate an unavailable model.
+    monkeypatch.setattr(pii_filtering, "_load_ner_model", lambda: None)
+
+    # 2. Run NER detection.
+    result = pii_filtering._detect_pii_with_ner("Tushar lives in Lucknow.")
+
+    # 3. Verify the result.
+    assert result == []
+
+
 # ============================================================
-# 3. REGEX-BASED PII DETECTION TESTS
+# 4. REGEX PII DETECTION TESTS
 # ============================================================
 
+# Test 8: Verify all supported regex categories.
 @pytest.mark.parametrize(
     "text,expected_type",
     [
@@ -254,501 +261,411 @@ def test_detect_pii_with_ner_removes_person_prefix(monkeypatch):
 def test_detect_pii_regex_patterns(text, expected_type):
     """Verify detection of each supported regex PII category."""
 
-    result = pii_filtering.detect_pii(
-        text,
-        use_ner=False,
-    )
+    # 1. Detect PII without enabling NER.
+    result = pii_filtering.detect_pii(text, use_ner=False)
 
-    detected_types = [
-        entity["type"]
-        for entity in result
-    ]
+    # 2. Collect detected categories.
+    detected_types = [item["type"] for item in result]
 
+    # 3. Verify the expected category was detected.
     assert expected_type in detected_types
 
 
+# Test 9: Verify detected positions match the original text.
 def test_detect_pii_returns_correct_positions():
-    """Verify that detected entity positions match the original text."""
+    """Verify the start and end positions of detected PII."""
 
+    # 1. Prepare text containing an email.
     text = "Email: tushar@example.com"
 
-    result = pii_filtering.detect_pii(
-        text,
-        use_ner=False,
-    )
+    # 2. Detect the email.
+    result = pii_filtering.detect_pii(text, use_ner=False)
+    email = result[0]
 
-    email = next(
-        entity for entity in result
-        if entity["type"] == "EMAIL"
-    )
-
+    # 3. Verify its position and detection method.
     assert text[email["start"]:email["end"]] == email["value"]
     assert email["detected_by"] == "REGEX"
 
 
+# Test 10: Verify safe text produces no detections.
 def test_detect_pii_safe_text(safe_text):
-    """Verify that safe text produces no PII detections."""
+    """Verify that text without PII returns an empty list."""
 
-    result = pii_filtering.detect_pii(
-        safe_text,
-        use_ner=False,
-    )
+    # 1. Run regex detection.
+    result = pii_filtering.detect_pii(safe_text, use_ner=False)
 
+    # 2. Verify no PII was found.
     assert result == []
 
 
-@pytest.mark.parametrize(
-    "text",
-    [
-        "",
-        "   ",
-        None,
-        12345,
-        [],
-        {},
-    ],
-)
-def test_detect_pii_invalid_or_empty_input(text):
-    """Verify that invalid or empty text returns an empty list."""
+# Test 11: Verify invalid and empty inputs are handled.
+@pytest.mark.parametrize("text", ["", "   ", None, 12345, [], {}])
+def test_detect_pii_invalid_input(text):
+    """Verify that invalid or empty input returns no detections."""
 
-    result = pii_filtering.detect_pii(
-        text,
-        use_ner=False,
-    )
+    # 1. Run detection with the supplied input.
+    result = pii_filtering.detect_pii(text, use_ner=False)
 
+    # 2. Verify the function safely returns an empty list.
     assert result == []
 
 
+# Test 12: Verify NER is skipped when disabled.
 def test_detect_pii_ner_disabled(monkeypatch):
-    """Verify that NER is not called when use_ner is False."""
+    """Verify that use_ner=False skips NER detection."""
 
+    # 1. Create a mock NER detector.
     mock_ner = MagicMock()
+    monkeypatch.setattr(pii_filtering, "_detect_pii_with_ner", mock_ner)
 
-    monkeypatch.setattr(
-        pii_filtering,
-        "_detect_pii_with_ner",
-        mock_ner,
-    )
+    # 2. Run detection with NER disabled.
+    result = pii_filtering.detect_pii("tushar@example.com", use_ner=False)
 
-    result = pii_filtering.detect_pii(
-        "tushar@example.com",
-        use_ner=False,
-    )
-
+    # 3. Verify regex works and NER was not called.
     mock_ner.assert_not_called()
     assert len(result) == 1
 
 
+# Test 13: Verify NER is called when enabled.
 def test_detect_pii_ner_enabled(monkeypatch):
-    """Verify that optional NER detection is called when enabled."""
+    """Verify that use_ner=True invokes NER detection."""
 
-    mock_ner = MagicMock(
-        return_value=[
-            {
-                "type": "PERSON",
-                "value": "Tushar",
-                "start": 0,
-                "end": 6,
-                "detected_by": "NER",
-            }
-        ]
-    )
+    # 1. Prepare a mock NER result.
+    mock_ner = MagicMock(return_value=[{
+        "type": "PERSON", "value": "Tushar",
+        "start": 0, "end": 6, "detected_by": "NER",
+    }])
+    monkeypatch.setattr(pii_filtering, "_detect_pii_with_ner", mock_ner)
 
-    monkeypatch.setattr(
-        pii_filtering,
-        "_detect_pii_with_ner",
-        mock_ner,
-    )
+    # 2. Run detection with NER enabled.
+    result = pii_filtering.detect_pii("Tushar", use_ner=True)
 
-    result = pii_filtering.detect_pii(
-        "Tushar",
-        use_ner=True,
-    )
-
+    # 3. Verify NER was called and its result was included.
     mock_ner.assert_called_once_with("Tushar")
     assert result[0]["type"] == "PERSON"
 
 
 # ============================================================
-# 4. OVERLAPPING DETECTION TESTS
+# 5. OVERLAPPING DETECTION TESTS
 # ============================================================
 
+# Test 14: Verify regex detection has priority over overlapping NER.
 def test_detect_pii_regex_has_priority_over_ner(monkeypatch):
-    """Verify that regex detections take priority over overlapping NER."""
+    """Verify regex detections take priority over NER detections."""
 
+    # 1. Prepare text that matches an email pattern.
     text = "tushar@example.com"
 
-    ner_result = [
-        {
-            "type": "PERSON",
-            "value": text,
-            "start": 0,
-            "end": len(text),
-            "detected_by": "NER",
-        }
-    ]
-
+    # 2. Simulate NER detecting the same text.
+    ner_result = [{
+        "type": "PERSON", "value": text,
+        "start": 0, "end": len(text), "detected_by": "NER",
+    }]
     monkeypatch.setattr(
-        pii_filtering,
-        "_detect_pii_with_ner",
-        lambda value: ner_result,
+        pii_filtering, "_detect_pii_with_ner", lambda value: ner_result
     )
 
+    # 3. Run combined detection.
     result = pii_filtering.detect_pii(text, use_ner=True)
 
+    # 4. Verify regex detection is retained.
     assert len(result) == 1
     assert result[0]["type"] == "EMAIL"
     assert result[0]["detected_by"] == "REGEX"
 
 
+# Test 15: Verify overlapping NER detections are removed.
 def test_detect_pii_removes_overlapping_entities(monkeypatch):
-    """Verify that overlapping detections are removed."""
+    """Verify that overlapping entities are not returned twice."""
 
-    text = "Tushar"
-
+    # 1. Prepare overlapping entity positions.
     ner_result = [
-        {
-            "type": "PERSON",
-            "value": "Tushar",
-            "start": 0,
-            "end": 6,
-            "detected_by": "NER",
-        },
-        {
-            "type": "LOCATION",
-            "value": "Tush",
-            "start": 0,
-            "end": 4,
-            "detected_by": "NER",
-        },
+        {"type": "PERSON", "value": "Tushar", "start": 0,
+         "end": 6, "detected_by": "NER"},
+        {"type": "LOCATION", "value": "Tush", "start": 0,
+         "end": 4, "detected_by": "NER"},
     ]
 
+    # 2. Replace the NER detector.
     monkeypatch.setattr(
-        pii_filtering,
-        "_detect_pii_with_ner",
-        lambda value: ner_result,
+        pii_filtering, "_detect_pii_with_ner", lambda value: ner_result
     )
 
-    result = pii_filtering.detect_pii(text, use_ner=True)
+    # 3. Run detection.
+    result = pii_filtering.detect_pii("Tushar", use_ner=True)
 
+    # 4. Verify only the longer first entity remains.
     assert len(result) == 1
     assert result[0]["value"] == "Tushar"
 
 
 # ============================================================
-# 5. PII REDACTION TESTS
+# 6. PII REDACTION TESTS
 # ============================================================
 
+# Test 16: Verify email redaction.
 def test_redact_pii_email():
     """Verify that email addresses are replaced with placeholders."""
 
+    # 1. Redact an email address.
     result = pii_filtering.redact_pii(
-        "Contact tushar@example.com",
-        use_ner=False,
+        "Contact tushar@example.com", use_ner=False
     )
 
+    # 2. Verify the redacted output and detection summary.
     assert result["redacted_text"] == "Contact [EMAIL]"
     assert result["pii_count"] == 1
     assert result["pii_found"] is True
 
 
+# Test 17: Verify multiple PII categories are redacted.
 def test_redact_pii_multiple_categories(sample_text):
-    """Verify redaction of multiple PII categories."""
+    """Verify that multiple PII categories are replaced."""
 
-    result = pii_filtering.redact_pii(
-        sample_text,
-        use_ner=False,
-    )
+    # 1. Redact the sample text.
+    result = pii_filtering.redact_pii(sample_text, use_ner=False)
 
-    redacted_text = result["redacted_text"]
+    # 2. Verify all expected placeholders.
+    for category in ["EMAIL", "PHONE", "AADHAAR", "PAN"]:
+        assert f"[{category}]" in result["redacted_text"]
 
-    assert "[EMAIL]" in redacted_text
-    assert "[PHONE]" in redacted_text
-    assert "[AADHAAR]" in redacted_text
-    assert "[PAN]" in redacted_text
-
+    # 3. Verify the detection summary.
     assert result["pii_count"] == 4
     assert result["pii_found"] is True
 
 
+# Test 18: Verify ordinary text is preserved.
 def test_redact_pii_preserves_non_pii_text():
-    """Verify that ordinary text remains unchanged."""
+    """Verify that non-PII text remains unchanged."""
 
+    # 1. Prepare text containing an email.
     text = "Contact tushar@example.com for support."
 
-    result = pii_filtering.redact_pii(
-        text,
-        use_ner=False,
-    )
+    # 2. Redact detected PII.
+    result = pii_filtering.redact_pii(text, use_ner=False)
 
-    assert result["redacted_text"] == (
-        "Contact [EMAIL] for support."
-    )
+    # 3. Verify the remaining text is preserved.
+    assert result["redacted_text"] == "Contact [EMAIL] for support."
 
 
+# Test 19: Verify safe text remains unchanged.
 def test_redact_pii_safe_text(safe_text):
-    """Verify that safe text remains unchanged."""
+    """Verify that safe text is returned without modification."""
 
-    result = pii_filtering.redact_pii(
-        safe_text,
-        use_ner=False,
-    )
+    # 1. Run redaction.
+    result = pii_filtering.redact_pii(safe_text, use_ner=False)
 
+    # 2. Verify no replacement occurred.
     assert result["redacted_text"] == safe_text
     assert result["pii_count"] == 0
     assert result["pii_found"] is False
 
 
+# Test 20: Verify non-string input raises TypeError.
 def test_redact_pii_invalid_type():
-    """Verify that non-string input raises TypeError."""
+    """Verify that redact_pii rejects non-string input."""
 
+    # 1. Pass an integer instead of text.
+    # 2. Verify the expected exception.
     with pytest.raises(TypeError, match="Text must be a string"):
         pii_filtering.redact_pii(12345)
 
 
+# Test 21: Verify right-to-left replacement preserves positions.
 def test_redact_pii_replaces_from_right_to_left():
-    """Verify that multiple replacements preserve original positions."""
+    """Verify that multiple replacements preserve text positions."""
 
+    # 1. Prepare text containing two email addresses.
     text = "tushar@example.com and admin@example.com"
 
-    result = pii_filtering.redact_pii(
-        text,
-        use_ner=False,
-    )
+    # 2. Redact both emails.
+    result = pii_filtering.redact_pii(text, use_ner=False)
 
-    assert result["redacted_text"] == (
-        "[EMAIL] and [EMAIL]"
-    )
-
+    # 3. Verify both replacements are correct.
+    assert result["redacted_text"] == "[EMAIL] and [EMAIL]"
     assert result["pii_count"] == 2
 
 
 # ============================================================
-# 6. SINGLE DOCUMENT FILTERING TESTS
+# 7. SINGLE DOCUMENT FILTERING TESTS
 # ============================================================
 
+# Test 22: Verify filtering a normal string.
 def test_filter_document_pii_string():
-    """Verify PII filtering for a normal string."""
+    """Verify PII filtering for a string document."""
 
+    # 1. Filter a string containing an email.
     result = pii_filtering.filter_document_pii(
-        "Contact tushar@example.com",
-        use_ner=False,
+        "Contact tushar@example.com", use_ner=False
     )
 
+    # 2. Verify the filtered text and summary.
     assert result["document"] == "Contact [EMAIL]"
     assert result["pii_count"] == 1
     assert result["pii_found"] is True
 
 
+# Test 23: Verify filtering a LangChain Document.
 def test_filter_document_pii_langchain_document(sample_document):
-    """Verify filtering of a LangChain Document."""
+    """Verify filtering and copying of a LangChain Document."""
 
+    # 1. Preserve the original content.
     original_content = sample_document.page_content
 
+    # 2. Filter the document.
     result = pii_filtering.filter_document_pii(
-        sample_document,
-        use_ner=False,
+        sample_document, use_ner=False
     )
-
     filtered_document = result["document"]
 
+    # 3. Verify the returned document.
     assert isinstance(filtered_document, Document)
-    assert filtered_document.page_content == (
-        "Contact [EMAIL] for assistance."
-    )
-
+    assert filtered_document.page_content == "Contact [EMAIL] for assistance."
     assert filtered_document.metadata == sample_document.metadata
 
-    # Original document should not be modified.
+    # 4. Verify the original document was not changed.
     assert sample_document.page_content == original_content
 
 
-def test_filter_document_pii_preserves_document_metadata(
-    sample_document,
-):
-    """Verify that metadata is retained in the copied document."""
-
-    result = pii_filtering.filter_document_pii(
-        sample_document,
-        use_ner=False,
-    )
-
-    assert result["document"].metadata["source"] == "customer.pdf"
-    assert result["document"].metadata["page"] == 1
-
-
+# Test 24: Verify unsupported document input raises TypeError.
 def test_filter_document_pii_invalid_input():
-    """Verify that unsupported document input raises TypeError."""
+    """Verify that unsupported document types are rejected."""
 
-    with pytest.raises(
-        TypeError,
-        match="Document must be a string",
-    ):
-        pii_filtering.filter_document_pii(
-            12345,
-            use_ner=False,
-        )
+    # 1. Pass an unsupported integer input.
+    # 2. Verify the expected exception.
+    with pytest.raises(TypeError, match="Document must be a string"):
+        pii_filtering.filter_document_pii(12345, use_ner=False)
 
 
 # ============================================================
-# 7. MULTIPLE DOCUMENT FILTERING TESTS
+# 8. MULTIPLE DOCUMENT FILTERING TESTS
 # ============================================================
 
+# Test 25: Verify filtering multiple string documents.
 def test_filter_documents_pii_multiple_strings():
-    """Verify filtering of multiple string documents."""
+    """Verify PII filtering across multiple string documents."""
 
+    # 1. Prepare documents with and without PII.
     documents = [
         "Contact tushar@example.com",
         "Call 9876543210",
         "Machine learning is useful.",
     ]
 
-    result = pii_filtering.filter_documents_pii(
-        documents,
-        use_ner=False,
-    )
+    # 2. Filter all documents.
+    result = pii_filtering.filter_documents_pii(documents, use_ner=False)
 
+    # 3. Verify document counts and redacted content.
     assert result["total_documents"] == 3
     assert result["total_pii_detected"] == 2
-
-    assert result["documents"][0] == "Contact [EMAIL]"
-    assert result["documents"][1] == "Call [PHONE]"
-    assert result["documents"][2] == "Machine learning is useful."
-
-
-def test_filter_documents_pii_langchain_documents():
-    """Verify filtering of multiple LangChain Documents."""
-
-    documents = [
-        Document(
-            page_content="Email: tushar@example.com",
-            metadata={"source": "doc1.pdf"},
-        ),
-        Document(
-            page_content="Phone: 9876543210",
-            metadata={"source": "doc2.pdf"},
-        ),
+    assert result["documents"] == [
+        "Contact [EMAIL]", "Call [PHONE]", "Machine learning is useful."
     ]
 
-    result = pii_filtering.filter_documents_pii(
-        documents,
-        use_ner=False,
-    )
 
+# Test 26: Verify filtering multiple LangChain Documents.
+def test_filter_documents_pii_langchain_documents():
+    """Verify batch filtering preserves Document objects and metadata."""
+
+    # 1. Prepare two LangChain Documents.
+    documents = [
+        Document(page_content="Email: tushar@example.com",
+                 metadata={"source": "doc1.pdf"}),
+        Document(page_content="Phone: 9876543210",
+                 metadata={"source": "doc2.pdf"}),
+    ]
+
+    # 2. Filter the documents.
+    result = pii_filtering.filter_documents_pii(documents, use_ner=False)
+
+    # 3. Verify counts and document types.
     assert result["total_documents"] == 2
     assert result["total_pii_detected"] == 2
+    assert all(isinstance(doc, Document) for doc in result["documents"])
 
-    assert isinstance(result["documents"][0], Document)
-    assert isinstance(result["documents"][1], Document)
-
+    # 4. Verify redaction and metadata preservation.
     assert result["documents"][0].page_content == "Email: [EMAIL]"
     assert result["documents"][1].page_content == "Phone: [PHONE]"
-
     assert result["documents"][0].metadata["source"] == "doc1.pdf"
     assert result["documents"][1].metadata["source"] == "doc2.pdf"
 
 
+# Test 27: Verify empty document lists.
 def test_filter_documents_pii_empty_list():
-    """Verify behavior when no documents are provided."""
+    """Verify batch filtering handles an empty list."""
 
-    result = pii_filtering.filter_documents_pii(
-        [],
-        use_ner=False,
-    )
+    # 1. Filter an empty document list.
+    result = pii_filtering.filter_documents_pii([], use_ner=False)
 
+    # 2. Verify all returned collections and counts are empty.
     assert result["documents"] == []
     assert result["document_results"] == []
     assert result["total_documents"] == 0
     assert result["total_pii_detected"] == 0
 
 
+# Test 28: Verify individual document results are returned.
 def test_filter_documents_pii_returns_individual_results():
-    """Verify that individual document detection details are returned."""
+    """Verify that batch results include per-document details."""
 
-    documents = [
-        "Email: tushar@example.com",
-        "Safe document.",
-    ]
+    # 1. Prepare one document with PII and one safe document.
+    documents = ["Email: tushar@example.com", "Safe document."]
 
-    result = pii_filtering.filter_documents_pii(
-        documents,
-        use_ner=False,
-    )
+    # 2. Filter both documents.
+    result = pii_filtering.filter_documents_pii(documents, use_ner=False)
 
+    # 3. Verify individual detection results.
     assert len(result["document_results"]) == 2
-
     assert result["document_results"][0]["pii_count"] == 1
     assert result["document_results"][1]["pii_count"] == 0
 
 
-def test_filter_documents_pii_total_count():
-    """Verify that total PII count is aggregated correctly."""
-
-    documents = [
-        "tushar@example.com",
-        "admin@example.com",
-        "No sensitive information here.",
-    ]
-
-    result = pii_filtering.filter_documents_pii(
-        documents,
-        use_ner=False,
-    )
-
-    assert result["total_pii_detected"] == 2
-
-
 # ============================================================
-# 8. TEST WORKFLOW
+# 9. TEST WORKFLOW
 # ============================================================
 
-"""
-TEST WORKFLOW:
+r"""
+WORKFLOW:
 
-1. Prepare strings and LangChain Documents containing sample PII.
-2. Test regex detection for each supported PII category.
-3. Mock spaCy NER to test person and location detection.
-4. Verify invalid input and optional NER behavior.
-5. Test overlap handling and regex priority.
-6. Test replacement of detected PII with placeholders.
-7. Verify single-document filtering and metadata preservation.
-8. Verify multiple-document filtering and aggregate counts.
-9. Run pytest and inspect failures before changing production code.
+1. Clear the cached NER model before and after each test.
+2. Test optional spaCy model loading and fallback behavior.
+3. Test PERSON and LOCATION detection using mocked NER.
+4. Test regex detection for EMAIL, PHONE, AADHAAR, PAN, and CREDIT_CARD.
+5. Test invalid inputs, NER enable/disable behavior, and overlapping detections.
+6. Test PII redaction and category-based placeholder replacement.
+7. Test single-document filtering and original-document preservation.
+8. Test multiple-document filtering and aggregate PII counts.
+9. Verify all test cases pass before proceeding to the next module.
 
+FLOWCHART:
 
-ASCII FLOWCHART:
-
-             Test Input
-                 |
-                 v
-             detect_pii()
-                 |
-          +------+------+
-          |             |
-          v             v
-       Regex         Mock NER
-          |             |
-          +------+------+
-                 |
-                 v
-        Remove Overlapping PII
-                 |
-                 v
-             redact_pii()
-                 |
-                 v
-         Replace PII with Tags
-                 |
-          +------+------+
-          |             |
-          v             v
-   Single Document  Multiple Documents
-          |             |
-          v             v
+              Test Input
+                  |
+                  v
+              detect_pii()
+               /       \
+              v         v
+            Regex    Mock NER
+              \         /
+               v       v
+           Remove Overlaps
+                  |
+                  v
+              redact_pii()
+                  |
+                  v
+          Replace PII with Tags
+                  |
+           +------+------+
+           |             |
+           v             v
+     Single Document  Multiple Documents
+           |             |
+           v             v
  filter_document_pii  filter_documents_pii
-          |             |
-          +------+------+
-                 |
-                 v
-          Assert Results
+           |             |
+           +------+------+
+                  |
+                  v
+             Assert Results
 """

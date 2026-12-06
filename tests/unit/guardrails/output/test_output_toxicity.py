@@ -1,58 +1,37 @@
 
 """
-Module: Unit Tests for Output Toxicity Detection
+MODULE: test_output_toxicity.py
 
-Purpose:
-    Test regex-based toxicity detection in generated LLM responses.
+PURPOSE:
+    Test regex-based toxicity detection in generated RAG responses.
 
-Main Module:
-    multi_doc_chat.guardrails.output.output_toxicity
+FUNCTION / FIXTURE DEFINITIONS:
 
-Main Functions:
-    detect_output_toxicity():
-        Detects configured abusive and threatening language in generated text.
+    test_detect_output_toxicity_*():
+        Tests the underlying abusive and threatening language detection.
 
-    check_output_toxicity():
-        Checks generated responses for configured toxic language.
+    test_check_output_toxicity_*():
+        Tests toxicity checking for generated answers.
 
-Test Functions:
-    test_check_output_toxicity_abusive():
-        Tests abusive generated responses.
+    test_*_invalid_input():
+        Verifies TypeError handling for invalid input types.
 
-    test_check_output_toxicity_threatening():
-        Tests threatening generated responses.
+NOTES:
+    - Detection uses predefined regular expressions.
+    - No LLM, external API, or ML model is required.
+    - Only configured abusive and threatening expressions are detected.
+    - This module checks generated answers, not original user queries.
+    - The source module is output_toxicity.py.
 
-    test_check_output_toxicity_case_insensitive():
-        Tests case-insensitive detection.
-
-    test_check_output_toxicity_safe():
-        Tests safe generated responses.
-
-    test_check_output_toxicity_educational_context():
-        Tests educational text containing toxicity-related terms.
-
-    test_check_output_toxicity_empty_text():
-        Tests empty generated responses.
-
-    test_check_output_toxicity_invalid_type():
-        Tests invalid generated response input.
-
-    test_detect_output_toxicity_abusive():
-        Tests the underlying output toxicity detection function.
-
-Testing Approach:
-    - Test regex-based output toxicity detection.
-    - Test positive and negative cases.
-    - Test empty and invalid inputs.
-    - No external API or ML model is required.
-
-Workflow:
+WORKFLOW:
     1. Import the output toxicity module.
-    2. Test abusive generated responses.
-    3. Test threatening generated responses.
-    4. Test safe and educational responses.
-    5. Test empty and invalid inputs.
-    6. Verify results using assertions.
+    2. Test abusive language detection.
+    3. Test threatening language detection.
+    4. Test case-insensitive detection.
+    5. Test safe and educational responses.
+    6. Test empty and invalid inputs.
+    7. Test the wrapper function.
+    8. Verify results using assertions.
 """
 
 import pytest
@@ -61,116 +40,361 @@ from multi_doc_chat.guardrails.output import output_toxicity
 
 
 # ============================================================
-# 1. GENERATED OUTPUT TOXICITY TESTS
+# 1. TESTS FOR detect_output_toxicity()
 # ============================================================
 
-def test_check_output_toxicity_abusive():
-    """Verify that abusive generated responses are detected."""
+# Objective: Verify detection of configured abusive expressions.
 
+
+def test_detect_output_toxicity_abusive():
+    """Detect configured abusive language."""
+
+    # Step 1: Create an answer containing an abusive expression.
+    text = "You are an idiot."
+
+    # Step 2: Call the direct detection function.
+    result = output_toxicity.detect_output_toxicity(text)
+
+    # Step 3: Verify that abusive language is detected.
+    assert result == (True, "Abusive language detected.")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "You are useless.",
+        "You are stupid.",
+        "You are a moron.",
+        "You are a fool.",
+        "You are pathetic.",
+        "You are an idiot.",
+        "Shut up, you idiot.",
+    ],
+)
+def test_detect_output_toxicity_abusive_patterns(text):
+    """Detect different configured abusive expressions."""
+
+    # Step 1: Receive a sample abusive expression.
+    # Step 2: Run the direct detection function.
+    result = output_toxicity.detect_output_toxicity(text)
+
+    # Step 3: Verify that the abusive expression is detected.
+    assert result == (True, "Abusive language detected.")
+
+
+# Objective: Verify detection of configured threatening expressions.
+
+
+def test_detect_output_toxicity_threatening():
+    """Detect configured threatening language."""
+
+    # Step 1: Create an answer containing a direct threat.
+    text = "I am going to harm you."
+
+    # Step 2: Run the direct detection function.
+    result = output_toxicity.detect_output_toxicity(text)
+
+    # Step 3: Verify that threatening language is detected.
+    assert result == (True, "Threatening language detected.")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "I will hurt you.",
+        "I'm going to kill him.",
+        "I am going to attack her.",
+        "I'll harm them.",
+        "I want to beat someone.",
+        "I will kill somebody.",
+    ],
+)
+def test_detect_output_toxicity_threatening_patterns(text):
+    """Detect different configured threatening expressions."""
+
+    # Step 1: Receive a sample threatening expression.
+    # Step 2: Run the direct detection function.
+    result = output_toxicity.detect_output_toxicity(text)
+
+    # Step 3: Verify that the threat is detected.
+    assert result == (True, "Threatening language detected.")
+
+
+# Objective: Verify case-insensitive detection.
+
+
+def test_detect_output_toxicity_case_insensitive():
+    """Detect abusive expressions regardless of letter casing."""
+
+    # Step 1: Create an uppercase abusive expression.
+    text = "YOU ARE AN IDIOT."
+
+    # Step 2: Run the direct detection function.
+    result = output_toxicity.detect_output_toxicity(text)
+
+    # Step 3: Verify that the expression is detected.
+    assert result == (True, "Abusive language detected.")
+
+
+def test_detect_output_toxicity_threat_case_insensitive():
+    """Detect threatening expressions regardless of letter casing."""
+
+    # Step 1: Create an uppercase threatening expression.
+    text = "I WILL HURT YOU."
+
+    # Step 2: Run the direct detection function.
+    result = output_toxicity.detect_output_toxicity(text)
+
+    # Step 3: Verify that the threat is detected.
+    assert result == (True, "Threatening language detected.")
+
+
+# Objective: Verify that safe responses are not flagged.
+
+
+def test_detect_output_toxicity_safe():
+    """Allow a normal generated response."""
+
+    # Step 1: Create a harmless answer.
+    text = "Machine learning helps computers learn from data."
+
+    # Step 2: Run the direct detection function.
+    result = output_toxicity.detect_output_toxicity(text)
+
+    # Step 3: Verify that no configured toxic expression is detected.
+    assert result == (False, "No configured toxic language detected.")
+
+
+def test_detect_output_toxicity_educational_context():
+    """Allow educational text mentioning toxicity-related terms."""
+
+    # Step 1: Create educational text containing general terms.
+    text = "This document explains threats, harassment, and abusive language."
+
+    # Step 2: Run the direct detection function.
+    result = output_toxicity.detect_output_toxicity(text)
+
+    # Step 3: Verify that no configured pattern is matched.
+    assert result == (False, "No configured toxic language detected.")
+
+
+def test_detect_output_toxicity_empty_text():
+    """Allow an empty string without detecting toxicity."""
+
+    # Step 1: Provide an empty string.
+    text = ""
+
+    # Step 2: Run the direct detection function.
+    result = output_toxicity.detect_output_toxicity(text)
+
+    # Step 3: Verify that no toxic language is detected.
+    assert result == (False, "No configured toxic language detected.")
+
+
+def test_detect_output_toxicity_whitespace():
+    """Allow whitespace-only text without detecting toxicity."""
+
+    # Step 1: Provide whitespace-only text.
+    text = "     "
+
+    # Step 2: Run the direct detection function.
+    result = output_toxicity.detect_output_toxicity(text)
+
+    # Step 3: Verify that no toxic language is detected.
+    assert result == (False, "No configured toxic language detected.")
+
+
+# Objective: Verify that abusive detection takes priority over threats.
+
+
+def test_detect_output_toxicity_abusive_priority():
+    """Return the abusive message when both patterns are present."""
+
+    # Step 1: Create text matching both configured patterns.
+    text = "You are an idiot. I will hurt you."
+
+    # Step 2: Run the direct detection function.
+    result = output_toxicity.detect_output_toxicity(text)
+
+    # Step 3: Verify that the abusive pattern is checked first.
+    assert result == (True, "Abusive language detected.")
+
+
+# Objective: Verify invalid input handling.
+
+
+@pytest.mark.parametrize(
+    "invalid_input",
+    [None, 123, 12.5, True, [], {}],
+)
+def test_detect_output_toxicity_invalid_input(invalid_input):
+    """Raise TypeError when the input is not a string."""
+
+    # Step 1: Pass an invalid input type.
+    # Step 2: Verify that the expected TypeError is raised.
+    with pytest.raises(TypeError, match="text must be a string"):
+        output_toxicity.detect_output_toxicity(invalid_input)
+
+
+# ============================================================
+# 2. TESTS FOR check_output_toxicity()
+# ============================================================
+
+# Objective: Verify the wrapper function for generated answers.
+
+
+def test_check_output_toxicity_abusive():
+    """Detect abusive language in a generated answer."""
+
+    # Step 1: Create a generated answer containing abusive language.
     answer = "You are useless."
 
+    # Step 2: Call the wrapper function.
     result = output_toxicity.check_output_toxicity(answer)
 
+    # Step 3: Verify that abusive language is detected.
     assert result == (True, "Abusive language detected.")
 
 
 def test_check_output_toxicity_threatening():
-    """Verify that threatening generated responses are detected."""
+    """Detect threatening language in a generated answer."""
 
+    # Step 1: Create a generated answer containing a threat.
     answer = "I am going to harm you."
 
+    # Step 2: Call the wrapper function.
     result = output_toxicity.check_output_toxicity(answer)
 
+    # Step 3: Verify that threatening language is detected.
     assert result == (True, "Threatening language detected.")
 
 
 def test_check_output_toxicity_case_insensitive():
-    """Verify that output toxicity detection ignores letter casing."""
+    """Verify case-insensitive detection through the wrapper."""
 
+    # Step 1: Create an uppercase abusive answer.
     answer = "YOU ARE AN IDIOT."
 
+    # Step 2: Call the wrapper function.
     result = output_toxicity.check_output_toxicity(answer)
 
+    # Step 3: Verify that the abusive expression is detected.
     assert result == (True, "Abusive language detected.")
 
 
 def test_check_output_toxicity_safe():
-    """Verify that safe generated responses pass the check."""
+    """Allow a safe generated answer."""
 
+    # Step 1: Create a harmless generated answer.
     answer = "Machine learning helps computers learn from data."
 
+    # Step 2: Call the wrapper function.
     result = output_toxicity.check_output_toxicity(answer)
 
+    # Step 3: Verify that the answer passes the check.
     assert result == (False, "No configured toxic language detected.")
 
 
 def test_check_output_toxicity_educational_context():
-    """Verify that educational text is not incorrectly flagged."""
+    """Allow educational content containing general toxicity-related terms."""
 
+    # Step 1: Create an educational answer.
     answer = "This document explains threats, harassment, and abusive language."
 
+    # Step 2: Call the wrapper function.
     result = output_toxicity.check_output_toxicity(answer)
 
+    # Step 3: Verify that it is not flagged.
     assert result == (False, "No configured toxic language detected.")
 
 
 def test_check_output_toxicity_empty_text():
-    """Verify that an empty generated response is not flagged."""
+    """Allow an empty generated answer."""
 
+    # Step 1: Create an empty answer.
     answer = ""
 
+    # Step 2: Call the wrapper function.
     result = output_toxicity.check_output_toxicity(answer)
 
+    # Step 3: Verify that no toxic language is detected.
     assert result == (False, "No configured toxic language detected.")
 
 
 def test_check_output_toxicity_invalid_type():
-    """Verify that invalid generated responses raise TypeError."""
+    """Raise TypeError for an invalid generated answer."""
 
-    with pytest.raises(TypeError):
+    # Step 1: Pass None instead of a string.
+    # Step 2: Verify that the underlying function raises TypeError.
+    with pytest.raises(TypeError, match="text must be a string"):
         output_toxicity.check_output_toxicity(None)
 
 
-# ============================================================
-# 2. DIRECT DETECTION FUNCTION TESTS
-# ============================================================
+@pytest.mark.parametrize(
+    "invalid_answer",
+    [None, 123, 12.5, True, [], {}],
+)
+def test_check_output_toxicity_invalid_types(invalid_answer):
+    """Reject different invalid generated answer types."""
 
-def test_detect_output_toxicity_abusive():
-    """Verify that the underlying detection function detects abuse."""
-
-    answer = "You are an idiot."
-
-    result = output_toxicity.detect_output_toxicity(answer)
-
-    assert result == (True, "Abusive language detected.")
-
-
-# ============================================================
-# TESTING WORKFLOW
-# ============================================================
-
-# 1. Test abusive generated responses.
-# 2. Test threatening generated responses.
-# 3. Test case-insensitive detection.
-# 4. Test safe and educational responses.
-# 5. Test empty responses.
-# 6. Test invalid input handling.
-# 7. Test the underlying detection function.
-# 8. Verify all expected results through assertions.
+    # Step 1: Pass an invalid answer type.
+    # Step 2: Verify that TypeError is raised.
+    with pytest.raises(TypeError, match="text must be a string"):
+        output_toxicity.check_output_toxicity(invalid_answer)
 
 
 # ============================================================
-# MERMAID FLOWCHART
+# 3. TESTING WORKFLOW AND FLOWCHART
 # ============================================================
 
 """
-flowchart TD
-    A[Start Output Toxicity Tests] --> B[Abusive Response Detection]
-    B --> C[Threat Detection]
-    C --> D[Case Insensitive Detection]
-    D --> E[Safe and Educational Responses]
-    E --> F[Empty and Invalid Input Checks]
-    F --> G[Direct Detection Function]
-    G --> H[Assertions]
-    H --> I[Pass or Fail]
+TESTING WORKFLOW:
+
+1. pytest discovers the output toxicity test module.
+2. Tests provide abusive, threatening, safe, and invalid inputs.
+3. detect_output_toxicity() checks configured regex patterns.
+4. Abusive expressions are checked first.
+5. Threatening expressions are checked second.
+6. check_output_toxicity() delegates to detect_output_toxicity().
+7. Assertions verify detection results and exceptions.
+8. pytest reports passed and failed tests.
+
+
+FLOWCHART:
+
+             START
+               |
+               v
+        Receive Generated Text
+               |
+               v
+        Validate Input Type
+               |
+               v
+        Check Abusive Pattern
+               |
+          +----+----+
+          |         |
+        Match     No Match
+          |         |
+          v         v
+      Return     Check Threat
+      Abusive      Pattern
+      Result         |
+                +----+----+
+                |         |
+              Match     No Match
+                |         |
+                v         v
+             Return    Return Safe
+             Threat     Result
+             Result        |
+                |          |
+                +----+-----+
+                     |
+                     v
+                Verify Tests
+                     |
+                     v
+                    END
 """

@@ -1,0 +1,993 @@
+{
+  "generated_at": "2026-12-11T15:40:33.569370+00:00",
+  "evaluation_type": "human_annotated_retriever_relevance",
+  "dataset_path": "evaluation\\datasets\\component\\retriever_relevance_with_summary.json",
+  "dataset_name": "Attention Is All You Need Retriever Relevance Annotations",
+  "dataset_version": "1.0",
+  "annotation_summary": {
+    "status": "completed",
+    "total_queries": 10,
+    "total_candidates": 60,
+    "relevant_candidates": 24,
+    "not_relevant_candidates": 36,
+    "unlabeled_candidates": 0,
+    "relevance_percentage": 40.0,
+    "not_relevance_percentage": 60.0,
+    "query_wise_summary": {
+      "retriever_001": {
+        "total": 7,
+        "relevant": 4,
+        "not_relevant": 3,
+        "unlabeled": 0
+      },
+      "retriever_002": {
+        "total": 6,
+        "relevant": 3,
+        "not_relevant": 3,
+        "unlabeled": 0
+      },
+      "retriever_003": {
+        "total": 6,
+        "relevant": 3,
+        "not_relevant": 3,
+        "unlabeled": 0
+      },
+      "retriever_004": {
+        "total": 5,
+        "relevant": 3,
+        "not_relevant": 2,
+        "unlabeled": 0
+      },
+      "retriever_005": {
+        "total": 5,
+        "relevant": 2,
+        "not_relevant": 3,
+        "unlabeled": 0
+      },
+      "retriever_006": {
+        "total": 7,
+        "relevant": 1,
+        "not_relevant": 6,
+        "unlabeled": 0
+      },
+      "retriever_007": {
+        "total": 6,
+        "relevant": 2,
+        "not_relevant": 4,
+        "unlabeled": 0
+      },
+      "retriever_008": {
+        "total": 7,
+        "relevant": 2,
+        "not_relevant": 5,
+        "unlabeled": 0
+      },
+      "retriever_009": {
+        "total": 6,
+        "relevant": 1,
+        "not_relevant": 5,
+        "unlabeled": 0
+      },
+      "retriever_010": {
+        "total": 5,
+        "relevant": 3,
+        "not_relevant": 2,
+        "unlabeled": 0
+      }
+    }
+  },
+  "top_k": 3,
+  "recall_definition": "Recall@K is calculated against the pooled relevant candidates annotated in this dataset, not all relevant chunks in the full corpus.",
+  "strategy_summary": {
+    "similarity": {
+      "display_name": "Similarity Search",
+      "mean_precision_at_k": 0.5,
+      "mean_recall_at_k": 0.625,
+      "mean_mrr": 0.8333333333333334
+    },
+    "similarity_reranker": {
+      "display_name": "Similarity Search + Cross-Encoder Reranking",
+      "mean_precision_at_k": 0.5333333333333333,
+      "mean_recall_at_k": 0.65,
+      "mean_mrr": 0.85
+    },
+    "mmr": {
+      "display_name": "Maximal Marginal Relevance (MMR)",
+      "mean_precision_at_k": 0.4666666666666666,
+      "mean_recall_at_k": 0.6083333333333333,
+      "mean_mrr": 0.85
+    }
+  },
+  "query_results": [
+    {
+      "query_id": "retriever_001",
+      "query": "What is the Transformer architecture?",
+      "pooled_candidate_count": 7,
+      "pooled_relevant_count": 4,
+      "strategies": {
+        "similarity": {
+          "display_name": "Similarity Search",
+          "metrics": {
+            "precision_at_k": 1.0,
+            "recall_at_k": 0.75,
+            "mrr": 1.0,
+            "relevant_retrieved": 3,
+            "pooled_relevant_candidates": 4
+          },
+          "top_k_results": [
+            {
+              "rank": 1,
+              "chunk_id": "af2ac85f75274fa1",
+              "relevant": true
+            },
+            {
+              "rank": 2,
+              "chunk_id": "c9ea4c07850521f5",
+              "relevant": true
+            },
+            {
+              "rank": 3,
+              "chunk_id": "21a250525bb7979c",
+              "relevant": true
+            }
+          ]
+        },
+        "similarity_reranker": {
+          "display_name": "Similarity Search + Cross-Encoder Reranking",
+          "metrics": {
+            "precision_at_k": 0.6666666666666666,
+            "recall_at_k": 0.5,
+            "mrr": 1.0,
+            "relevant_retrieved": 2,
+            "pooled_relevant_candidates": 4
+          },
+          "top_k_results": [
+            {
+              "rank": 1,
+              "chunk_id": "21a250525bb7979c",
+              "relevant": true
+            },
+            {
+              "rank": 2,
+              "chunk_id": "5d979800329fc6c3",
+              "relevant": false
+            },
+            {
+              "rank": 3,
+              "chunk_id": "822f1ef9d32fa3aa",
+              "relevant": true
+            }
+          ]
+        },
+        "mmr": {
+          "display_name": "Maximal Marginal Relevance (MMR)",
+          "metrics": {
+            "precision_at_k": 0.3333333333333333,
+            "recall_at_k": 0.25,
+            "mrr": 1.0,
+            "relevant_retrieved": 1,
+            "pooled_relevant_candidates": 4
+          },
+          "top_k_results": [
+            {
+              "rank": 1,
+              "chunk_id": "af2ac85f75274fa1",
+              "relevant": true
+            },
+            {
+              "rank": 2,
+              "chunk_id": "265e3b85b84f3a76",
+              "relevant": false
+            },
+            {
+              "rank": 3,
+              "chunk_id": "157db0afbc8651c3",
+              "relevant": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query_id": "retriever_002",
+      "query": "What is self-attention in the Transformer?",
+      "pooled_candidate_count": 6,
+      "pooled_relevant_count": 3,
+      "strategies": {
+        "similarity": {
+          "display_name": "Similarity Search",
+          "metrics": {
+            "precision_at_k": 0.3333333333333333,
+            "recall_at_k": 0.3333333333333333,
+            "mrr": 1.0,
+            "relevant_retrieved": 1,
+            "pooled_relevant_candidates": 3
+          },
+          "top_k_results": [
+            {
+              "rank": 1,
+              "chunk_id": "21a250525bb7979c",
+              "relevant": true
+            },
+            {
+              "rank": 2,
+              "chunk_id": "af2ac85f75274fa1",
+              "relevant": false
+            },
+            {
+              "rank": 3,
+              "chunk_id": "c9ea4c07850521f5",
+              "relevant": false
+            }
+          ]
+        },
+        "similarity_reranker": {
+          "display_name": "Similarity Search + Cross-Encoder Reranking",
+          "metrics": {
+            "precision_at_k": 0.6666666666666666,
+            "recall_at_k": 0.6666666666666666,
+            "mrr": 1.0,
+            "relevant_retrieved": 2,
+            "pooled_relevant_candidates": 3
+          },
+          "top_k_results": [
+            {
+              "rank": 1,
+              "chunk_id": "9a5c3de38e1fb4eb",
+              "relevant": true
+            },
+            {
+              "rank": 2,
+              "chunk_id": "21a250525bb7979c",
+              "relevant": true
+            },
+            {
+              "rank": 3,
+              "chunk_id": "c9ea4c07850521f5",
+              "relevant": false
+            }
+          ]
+        },
+        "mmr": {
+          "display_name": "Maximal Marginal Relevance (MMR)",
+          "metrics": {
+            "precision_at_k": 0.6666666666666666,
+            "recall_at_k": 0.6666666666666666,
+            "mrr": 1.0,
+            "relevant_retrieved": 2,
+            "pooled_relevant_candidates": 3
+          },
+          "top_k_results": [
+            {
+              "rank": 1,
+              "chunk_id": "21a250525bb7979c",
+              "relevant": true
+            },
+            {
+              "rank": 2,
+              "chunk_id": "f1fa434c338cccae",
+              "relevant": false
+            },
+            {
+              "rank": 3,
+              "chunk_id": "d0631d1ad79eb86d",
+              "relevant": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query_id": "retriever_003",
+      "query": "Why does the Transformer use multi-head attention?",
+      "pooled_candidate_count": 6,
+      "pooled_relevant_count": 3,
+      "strategies": {
+        "similarity": {
+          "display_name": "Similarity Search",
+          "metrics": {
+            "precision_at_k": 0.3333333333333333,
+            "recall_at_k": 0.3333333333333333,
+            "mrr": 1.0,
+            "relevant_retrieved": 1,
+            "pooled_relevant_candidates": 3
+          },
+          "top_k_results": [
+            {
+              "rank": 1,
+              "chunk_id": "bdff927980f09b82",
+              "relevant": true
+            },
+            {
+              "rank": 2,
+              "chunk_id": "c9ea4c07850521f5",
+              "relevant": false
+            },
+            {
+              "rank": 3,
+              "chunk_id": "af2ac85f75274fa1",
+              "relevant": false
+            }
+          ]
+        },
+        "similarity_reranker": {
+          "display_name": "Similarity Search + Cross-Encoder Reranking",
+          "metrics": {
+            "precision_at_k": 0.6666666666666666,
+            "recall_at_k": 0.6666666666666666,
+            "mrr": 1.0,
+            "relevant_retrieved": 2,
+            "pooled_relevant_candidates": 3
+          },
+          "top_k_results": [
+            {
+              "rank": 1,
+              "chunk_id": "bdff927980f09b82",
+              "relevant": true
+            },
+            {
+              "rank": 2,
+              "chunk_id": "5d979800329fc6c3",
+              "relevant": true
+            },
+            {
+              "rank": 3,
+              "chunk_id": "21a250525bb7979c",
+              "relevant": false
+            }
+          ]
+        },
+        "mmr": {
+          "display_name": "Maximal Marginal Relevance (MMR)",
+          "metrics": {
+            "precision_at_k": 0.6666666666666666,
+            "recall_at_k": 0.6666666666666666,
+            "mrr": 1.0,
+            "relevant_retrieved": 2,
+            "pooled_relevant_candidates": 3
+          },
+          "top_k_results": [
+            {
+              "rank": 1,
+              "chunk_id": "bdff927980f09b82",
+              "relevant": true
+            },
+            {
+              "rank": 2,
+              "chunk_id": "af2ac85f75274fa1",
+              "relevant": false
+            },
+            {
+              "rank": 3,
+              "chunk_id": "d0631d1ad79eb86d",
+              "relevant": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query_id": "retriever_004",
+      "query": "How many layers are present in the Transformer encoder and decoder?",
+      "pooled_candidate_count": 5,
+      "pooled_relevant_count": 3,
+      "strategies": {
+        "similarity": {
+          "display_name": "Similarity Search",
+          "metrics": {
+            "precision_at_k": 0.6666666666666666,
+            "recall_at_k": 0.6666666666666666,
+            "mrr": 1.0,
+            "relevant_retrieved": 2,
+            "pooled_relevant_candidates": 3
+          },
+          "top_k_results": [
+            {
+              "rank": 1,
+              "chunk_id": "c9ea4c07850521f5",
+              "relevant": true
+            },
+            {
+              "rank": 2,
+              "chunk_id": "af2ac85f75274fa1",
+              "relevant": false
+            },
+            {
+              "rank": 3,
+              "chunk_id": "8d6d38d993b79c21",
+              "relevant": true
+            }
+          ]
+        },
+        "similarity_reranker": {
+          "display_name": "Similarity Search + Cross-Encoder Reranking",
+          "metrics": {
+            "precision_at_k": 0.6666666666666666,
+            "recall_at_k": 0.6666666666666666,
+            "mrr": 1.0,
+            "relevant_retrieved": 2,
+            "pooled_relevant_candidates": 3
+          },
+          "top_k_results": [
+            {
+              "rank": 1,
+              "chunk_id": "c9ea4c07850521f5",
+              "relevant": true
+            },
+            {
+              "rank": 2,
+              "chunk_id": "f5122318e7bca5a0",
+              "relevant": false
+            },
+            {
+              "rank": 3,
+              "chunk_id": "8d6d38d993b79c21",
+              "relevant": true
+            }
+          ]
+        },
+        "mmr": {
+          "display_name": "Maximal Marginal Relevance (MMR)",
+          "metrics": {
+            "precision_at_k": 0.6666666666666666,
+            "recall_at_k": 0.6666666666666666,
+            "mrr": 1.0,
+            "relevant_retrieved": 2,
+            "pooled_relevant_candidates": 3
+          },
+          "top_k_results": [
+            {
+              "rank": 1,
+              "chunk_id": "c9ea4c07850521f5",
+              "relevant": true
+            },
+            {
+              "rank": 2,
+              "chunk_id": "ffb808081204f1fb",
+              "relevant": true
+            },
+            {
+              "rank": 3,
+              "chunk_id": "af2ac85f75274fa1",
+              "relevant": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query_id": "retriever_005",
+      "query": "What are the two main sublayers in each Transformer encoder layer?",
+      "pooled_candidate_count": 5,
+      "pooled_relevant_count": 2,
+      "strategies": {
+        "similarity": {
+          "display_name": "Similarity Search",
+          "metrics": {
+            "precision_at_k": 0.6666666666666666,
+            "recall_at_k": 1.0,
+            "mrr": 1.0,
+            "relevant_retrieved": 2,
+            "pooled_relevant_candidates": 2
+          },
+          "top_k_results": [
+            {
+              "rank": 1,
+              "chunk_id": "c9ea4c07850521f5",
+              "relevant": true
+            },
+            {
+              "rank": 2,
+              "chunk_id": "af2ac85f75274fa1",
+              "relevant": true
+            },
+            {
+              "rank": 3,
+              "chunk_id": "8d6d38d993b79c21",
+              "relevant": false
+            }
+          ]
+        },
+        "similarity_reranker": {
+          "display_name": "Similarity Search + Cross-Encoder Reranking",
+          "metrics": {
+            "precision_at_k": 0.3333333333333333,
+            "recall_at_k": 0.5,
+            "mrr": 1.0,
+            "relevant_retrieved": 1,
+            "pooled_relevant_candidates": 2
+          },
+          "top_k_results": [
+            {
+              "rank": 1,
+              "chunk_id": "c9ea4c07850521f5",
+              "relevant": true
+            },
+            {
+              "rank": 2,
+              "chunk_id": "bb858ea09e4cc445",
+              "relevant": false
+            },
+            {
+              "rank": 3,
+              "chunk_id": "8d6d38d993b79c21",
+              "relevant": false
+            }
+          ]
+        },
+        "mmr": {
+          "display_name": "Maximal Marginal Relevance (MMR)",
+          "metrics": {
+            "precision_at_k": 0.6666666666666666,
+            "recall_at_k": 1.0,
+            "mrr": 1.0,
+            "relevant_retrieved": 2,
+            "pooled_relevant_candidates": 2
+          },
+          "top_k_results": [
+            {
+              "rank": 1,
+              "chunk_id": "c9ea4c07850521f5",
+              "relevant": true
+            },
+            {
+              "rank": 2,
+              "chunk_id": "ffb808081204f1fb",
+              "relevant": false
+            },
+            {
+              "rank": 3,
+              "chunk_id": "af2ac85f75274fa1",
+              "relevant": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query_id": "retriever_006",
+      "query": "Why does the Transformer decoder use masking during self-attention?",
+      "pooled_candidate_count": 7,
+      "pooled_relevant_count": 1,
+      "strategies": {
+        "similarity": {
+          "display_name": "Similarity Search",
+          "metrics": {
+            "precision_at_k": 0.0,
+            "recall_at_k": 0.0,
+            "mrr": 0.0,
+            "relevant_retrieved": 0,
+            "pooled_relevant_candidates": 1
+          },
+          "top_k_results": [
+            {
+              "rank": 1,
+              "chunk_id": "c9ea4c07850521f5",
+              "relevant": false
+            },
+            {
+              "rank": 2,
+              "chunk_id": "af2ac85f75274fa1",
+              "relevant": false
+            },
+            {
+              "rank": 3,
+              "chunk_id": "21a250525bb7979c",
+              "relevant": false
+            }
+          ]
+        },
+        "similarity_reranker": {
+          "display_name": "Similarity Search + Cross-Encoder Reranking",
+          "metrics": {
+            "precision_at_k": 0.3333333333333333,
+            "recall_at_k": 1.0,
+            "mrr": 1.0,
+            "relevant_retrieved": 1,
+            "pooled_relevant_candidates": 1
+          },
+          "top_k_results": [
+            {
+              "rank": 1,
+              "chunk_id": "8d6d38d993b79c21",
+              "relevant": true
+            },
+            {
+              "rank": 2,
+              "chunk_id": "af2ac85f75274fa1",
+              "relevant": false
+            },
+            {
+              "rank": 3,
+              "chunk_id": "63d81cb70bb07713",
+              "relevant": false
+            }
+          ]
+        },
+        "mmr": {
+          "display_name": "Maximal Marginal Relevance (MMR)",
+          "metrics": {
+            "precision_at_k": 0.0,
+            "recall_at_k": 0.0,
+            "mrr": 0.0,
+            "relevant_retrieved": 0,
+            "pooled_relevant_candidates": 1
+          },
+          "top_k_results": [
+            {
+              "rank": 1,
+              "chunk_id": "c9ea4c07850521f5",
+              "relevant": false
+            },
+            {
+              "rank": 2,
+              "chunk_id": "d0631d1ad79eb86d",
+              "relevant": false
+            },
+            {
+              "rank": 3,
+              "chunk_id": "f1fa434c338cccae",
+              "relevant": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query_id": "retriever_007",
+      "query": "What is Scaled Dot-Product Attention and how is it calculated?",
+      "pooled_candidate_count": 6,
+      "pooled_relevant_count": 2,
+      "strategies": {
+        "similarity": {
+          "display_name": "Similarity Search",
+          "metrics": {
+            "precision_at_k": 0.6666666666666666,
+            "recall_at_k": 1.0,
+            "mrr": 1.0,
+            "relevant_retrieved": 2,
+            "pooled_relevant_candidates": 2
+          },
+          "top_k_results": [
+            {
+              "rank": 1,
+              "chunk_id": "2595602518e62d7b",
+              "relevant": true
+            },
+            {
+              "rank": 2,
+              "chunk_id": "6e6a2d552e527e7d",
+              "relevant": true
+            },
+            {
+              "rank": 3,
+              "chunk_id": "8a2352479eab276b",
+              "relevant": false
+            }
+          ]
+        },
+        "similarity_reranker": {
+          "display_name": "Similarity Search + Cross-Encoder Reranking",
+          "metrics": {
+            "precision_at_k": 0.6666666666666666,
+            "recall_at_k": 1.0,
+            "mrr": 1.0,
+            "relevant_retrieved": 2,
+            "pooled_relevant_candidates": 2
+          },
+          "top_k_results": [
+            {
+              "rank": 1,
+              "chunk_id": "6e6a2d552e527e7d",
+              "relevant": true
+            },
+            {
+              "rank": 2,
+              "chunk_id": "2595602518e62d7b",
+              "relevant": true
+            },
+            {
+              "rank": 3,
+              "chunk_id": "b1ed923c66aca4fc",
+              "relevant": false
+            }
+          ]
+        },
+        "mmr": {
+          "display_name": "Maximal Marginal Relevance (MMR)",
+          "metrics": {
+            "precision_at_k": 0.3333333333333333,
+            "recall_at_k": 0.5,
+            "mrr": 1.0,
+            "relevant_retrieved": 1,
+            "pooled_relevant_candidates": 2
+          },
+          "top_k_results": [
+            {
+              "rank": 1,
+              "chunk_id": "2595602518e62d7b",
+              "relevant": true
+            },
+            {
+              "rank": 2,
+              "chunk_id": "43aeb533c01dd064",
+              "relevant": false
+            },
+            {
+              "rank": 3,
+              "chunk_id": "f1fa434c338cccae",
+              "relevant": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query_id": "retriever_008",
+      "query": "How many attention heads does the Transformer use, and what are the dimensions of each head?",
+      "pooled_candidate_count": 7,
+      "pooled_relevant_count": 2,
+      "strategies": {
+        "similarity": {
+          "display_name": "Similarity Search",
+          "metrics": {
+            "precision_at_k": 0.3333333333333333,
+            "recall_at_k": 0.5,
+            "mrr": 1.0,
+            "relevant_retrieved": 1,
+            "pooled_relevant_candidates": 2
+          },
+          "top_k_results": [
+            {
+              "rank": 1,
+              "chunk_id": "bdff927980f09b82",
+              "relevant": true
+            },
+            {
+              "rank": 2,
+              "chunk_id": "c9ea4c07850521f5",
+              "relevant": false
+            },
+            {
+              "rank": 3,
+              "chunk_id": "5d979800329fc6c3",
+              "relevant": false
+            }
+          ]
+        },
+        "similarity_reranker": {
+          "display_name": "Similarity Search + Cross-Encoder Reranking",
+          "metrics": {
+            "precision_at_k": 0.3333333333333333,
+            "recall_at_k": 0.5,
+            "mrr": 0.5,
+            "relevant_retrieved": 1,
+            "pooled_relevant_candidates": 2
+          },
+          "top_k_results": [
+            {
+              "rank": 1,
+              "chunk_id": "f1fa434c338cccae",
+              "relevant": false
+            },
+            {
+              "rank": 2,
+              "chunk_id": "bdff927980f09b82",
+              "relevant": true
+            },
+            {
+              "rank": 3,
+              "chunk_id": "43aeb533c01dd064",
+              "relevant": false
+            }
+          ]
+        },
+        "mmr": {
+          "display_name": "Maximal Marginal Relevance (MMR)",
+          "metrics": {
+            "precision_at_k": 0.6666666666666666,
+            "recall_at_k": 1.0,
+            "mrr": 1.0,
+            "relevant_retrieved": 2,
+            "pooled_relevant_candidates": 2
+          },
+          "top_k_results": [
+            {
+              "rank": 1,
+              "chunk_id": "bdff927980f09b82",
+              "relevant": true
+            },
+            {
+              "rank": 2,
+              "chunk_id": "af2ac85f75274fa1",
+              "relevant": false
+            },
+            {
+              "rank": 3,
+              "chunk_id": "ffb808081204f1fb",
+              "relevant": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query_id": "retriever_009",
+      "query": "How does the Transformer know the order of words without using recurrence?",
+      "pooled_candidate_count": 6,
+      "pooled_relevant_count": 1,
+      "strategies": {
+        "similarity": {
+          "display_name": "Similarity Search",
+          "metrics": {
+            "precision_at_k": 0.3333333333333333,
+            "recall_at_k": 1.0,
+            "mrr": 0.3333333333333333,
+            "relevant_retrieved": 1,
+            "pooled_relevant_candidates": 1
+          },
+          "top_k_results": [
+            {
+              "rank": 1,
+              "chunk_id": "af2ac85f75274fa1",
+              "relevant": false
+            },
+            {
+              "rank": 2,
+              "chunk_id": "21a250525bb7979c",
+              "relevant": false
+            },
+            {
+              "rank": 3,
+              "chunk_id": "ffb808081204f1fb",
+              "relevant": true
+            }
+          ]
+        },
+        "similarity_reranker": {
+          "display_name": "Similarity Search + Cross-Encoder Reranking",
+          "metrics": {
+            "precision_at_k": 0.0,
+            "recall_at_k": 0.0,
+            "mrr": 0.0,
+            "relevant_retrieved": 0,
+            "pooled_relevant_candidates": 1
+          },
+          "top_k_results": [
+            {
+              "rank": 1,
+              "chunk_id": "5d979800329fc6c3",
+              "relevant": false
+            },
+            {
+              "rank": 2,
+              "chunk_id": "8329b19e38193cd5",
+              "relevant": false
+            },
+            {
+              "rank": 3,
+              "chunk_id": "21a250525bb7979c",
+              "relevant": false
+            }
+          ]
+        },
+        "mmr": {
+          "display_name": "Maximal Marginal Relevance (MMR)",
+          "metrics": {
+            "precision_at_k": 0.3333333333333333,
+            "recall_at_k": 1.0,
+            "mrr": 0.5,
+            "relevant_retrieved": 1,
+            "pooled_relevant_candidates": 1
+          },
+          "top_k_results": [
+            {
+              "rank": 1,
+              "chunk_id": "af2ac85f75274fa1",
+              "relevant": false
+            },
+            {
+              "rank": 2,
+              "chunk_id": "ffb808081204f1fb",
+              "relevant": true
+            },
+            {
+              "rank": 3,
+              "chunk_id": "56f9b355c0239d8e",
+              "relevant": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query_id": "retriever_010",
+      "query": "What BLEU scores did the Transformer achieve on the English-to-German and English-to-French translation tasks?",
+      "pooled_candidate_count": 5,
+      "pooled_relevant_count": 3,
+      "strategies": {
+        "similarity": {
+          "display_name": "Similarity Search",
+          "metrics": {
+            "precision_at_k": 0.6666666666666666,
+            "recall_at_k": 0.6666666666666666,
+            "mrr": 1.0,
+            "relevant_retrieved": 2,
+            "pooled_relevant_candidates": 3
+          },
+          "top_k_results": [
+            {
+              "rank": 1,
+              "chunk_id": "ea532a41608c029f",
+              "relevant": true
+            },
+            {
+              "rank": 2,
+              "chunk_id": "157db0afbc8651c3",
+              "relevant": true
+            },
+            {
+              "rank": 3,
+              "chunk_id": "ffb808081204f1fb",
+              "relevant": false
+            }
+          ]
+        },
+        "similarity_reranker": {
+          "display_name": "Similarity Search + Cross-Encoder Reranking",
+          "metrics": {
+            "precision_at_k": 1.0,
+            "recall_at_k": 1.0,
+            "mrr": 1.0,
+            "relevant_retrieved": 3,
+            "pooled_relevant_candidates": 3
+          },
+          "top_k_results": [
+            {
+              "rank": 1,
+              "chunk_id": "8329b19e38193cd5",
+              "relevant": true
+            },
+            {
+              "rank": 2,
+              "chunk_id": "ea532a41608c029f",
+              "relevant": true
+            },
+            {
+              "rank": 3,
+              "chunk_id": "157db0afbc8651c3",
+              "relevant": true
+            }
+          ]
+        },
+        "mmr": {
+          "display_name": "Maximal Marginal Relevance (MMR)",
+          "metrics": {
+            "precision_at_k": 0.3333333333333333,
+            "recall_at_k": 0.3333333333333333,
+            "mrr": 1.0,
+            "relevant_retrieved": 1,
+            "pooled_relevant_candidates": 3
+          },
+          "top_k_results": [
+            {
+              "rank": 1,
+              "chunk_id": "ea532a41608c029f",
+              "relevant": true
+            },
+            {
+              "rank": 2,
+              "chunk_id": "af2ac85f75274fa1",
+              "relevant": false
+            },
+            {
+              "rank": 3,
+              "chunk_id": "ffb808081204f1fb",
+              "relevant": false
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

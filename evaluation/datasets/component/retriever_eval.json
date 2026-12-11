@@ -1,0 +1,150 @@
+
+{
+  "dataset_name": "Attention Is All You Need Retriever Evaluation",
+  "version": "1.1",
+  "description": "Evaluates FAISS retrieval quality using different question types from the Attention Is All You Need research paper.",
+  "evaluation_level": "component",
+  "category": "retriever",
+
+  "test_cases": [
+    {
+      "id": "retriever_001",
+      "document": "attention_is_all_you_need.pdf",
+      "index_id": "attention_is_all_you_need",
+      "question_type": "conceptual",
+      "input": "What is the Transformer architecture?",
+      "expected_output": "The Transformer is a neural network architecture based entirely on attention mechanisms, without recurrence or convolutions. It consists of stacked encoder and decoder layers.",
+      "expected_facts": [
+        "The Transformer relies on attention mechanisms.",
+        "It does not use recurrence or convolutions.",
+        "It contains encoder and decoder stacks."
+      ]
+    },
+    {
+      "id": "retriever_002",
+      "document": "attention_is_all_you_need.pdf",
+      "index_id": "attention_is_all_you_need",
+      "question_type": "conceptual",
+      "input": "What is self-attention in the Transformer?",
+      "expected_output": "Self-attention relates different positions within a single sequence to compute its representation. It allows the model to capture relationships between sequence elements without recurrent processing.",
+      "expected_facts": [
+        "Self-attention relates different positions within a sequence.",
+        "It computes a representation of the sequence.",
+        "It does not require recurrent processing."
+      ]
+    },
+    {
+      "id": "retriever_003",
+      "document": "attention_is_all_you_need.pdf",
+      "index_id": "attention_is_all_you_need",
+      "question_type": "conceptual",
+      "input": "Why does the Transformer use multi-head attention?",
+      "expected_output": "Multi-head attention allows the model to jointly attend to information from different representation subspaces at different positions. A single attention head limits this ability.",
+      "expected_facts": [
+        "It attends to different representation subspaces.",
+        "It captures information at different positions.",
+        "A single attention head has limitations."
+      ]
+    },
+    {
+      "id": "retriever_004",
+      "document": "attention_is_all_you_need.pdf",
+      "index_id": "attention_is_all_you_need",
+      "question_type": "numerical",
+      "input": "How many layers are present in the Transformer encoder and decoder?",
+      "expected_output": "Both the encoder and decoder consist of six stacked layers.",
+      "expected_facts": [
+        "The encoder has six layers.",
+        "The decoder has six layers."
+      ]
+    },
+    {
+      "id": "retriever_005",
+      "document": "attention_is_all_you_need.pdf",
+      "index_id": "attention_is_all_you_need",
+      "question_type": "multi_fact",
+      "input": "What are the two main sublayers in each Transformer encoder layer?",
+      "expected_output": "Each encoder layer contains a multi-head self-attention sublayer and a position-wise fully connected feed-forward network.",
+      "expected_facts": [
+        "The first sublayer is multi-head self-attention.",
+        "The second sublayer is a position-wise feed-forward network."
+      ]
+    },
+    {
+      "id": "retriever_006",
+      "document": "attention_is_all_you_need.pdf",
+      "index_id": "attention_is_all_you_need",
+      "question_type": "reasoning",
+      "input": "Why does the Transformer decoder use masking during self-attention?",
+      "expected_output": "Masking prevents each decoder position from attending to subsequent positions. This preserves the autoregressive property, ensuring predictions depend only on previously generated positions.",
+      "expected_facts": [
+        "Masking prevents attention to subsequent positions.",
+        "It preserves the autoregressive property.",
+        "Predictions depend only on earlier positions."
+      ]
+    },
+    {
+      "id": "retriever_007",
+      "document": "attention_is_all_you_need.pdf",
+      "index_id": "attention_is_all_you_need",
+      "question_type": "technical",
+      "input": "What is Scaled Dot-Product Attention and how is it calculated?",
+      "expected_output": "Scaled Dot-Product Attention calculates attention weights using queries and keys, scales their dot products by the square root of the key dimension, applies softmax, and uses the resulting weights on the values. Its formula is softmax(QK^T / sqrt(d_k))V.",
+      "expected_facts": [
+        "It uses queries, keys, and values.",
+        "Query-key dot products are scaled by sqrt(d_k).",
+        "Softmax is applied before weighting the values."
+      ]
+    },
+    {
+      "id": "retriever_008",
+      "document": "attention_is_all_you_need.pdf",
+      "index_id": "attention_is_all_you_need",
+      "question_type": "numerical",
+      "input": "How many attention heads does the Transformer use, and what are the dimensions of each head?",
+      "expected_output": "The Transformer uses eight attention heads. Each head has key and value dimensions of 64.",
+      "expected_facts": [
+        "The model uses eight attention heads.",
+        "Each head has a key dimension of 64.",
+        "Each head has a value dimension of 64."
+      ]
+    },
+    {
+      "id": "retriever_009",
+      "document": "attention_is_all_you_need.pdf",
+      "index_id": "attention_is_all_you_need",
+      "question_type": "paraphrased",
+      "input": "How does the Transformer know the order of words without using recurrence?",
+      "expected_output": "The Transformer uses positional encodings to provide information about the positions of tokens in the sequence because it does not use recurrence or convolution.",
+      "expected_facts": [
+        "The Transformer uses positional encodings.",
+        "Positional encodings provide information about token positions.",
+        "They compensate for the absence of recurrence and convolution."
+      ]
+    },
+    {
+      "id": "retriever_010",
+      "document": "attention_is_all_you_need.pdf",
+      "index_id": "attention_is_all_you_need",
+      "question_type": "numerical",
+      "input": "What BLEU scores did the Transformer achieve on the English-to-German and English-to-French translation tasks?",
+      "expected_output": "The Transformer achieved 28.4 BLEU on English-to-German translation and 41.0 BLEU on English-to-French translation in the reported WMT 2014 results.",
+      "expected_facts": [
+        "English-to-German BLEU score was 28.4.",
+        "English-to-French BLEU score was 41.8.",
+        "The results were reported for WMT 2014."
+      ]
+    }
+  ],
+
+  "workflow": [
+    "Load evaluation dataset.",
+    "Select the corresponding FAISS index.",
+    "Retrieve relevant document chunks.",
+    "Evaluate contextual precision and recall.",
+    "Compare retrieved evidence with expected facts.",
+    "Generate evaluation report."
+  ],
+
+  "flowchart": "Load Dataset -> Select FAISS Index -> Retrieve Chunks -> Evaluate Metrics -> Verify Expected Facts -> Generate Report"
+}

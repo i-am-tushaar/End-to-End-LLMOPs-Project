@@ -1,0 +1,124 @@
+# =============================================================================
+# File: evaluation_config.yaml
+#
+# Purpose:
+#     Central configuration for the RAG evaluation framework.
+#
+# Contains:
+#     - Model and judge configuration
+#     - Retriever parameters
+#     - Evaluation thresholds
+#     - Dataset, index and report paths
+#
+# =============================================================================
+
+
+# 1. PROJECT CONFIGURATION
+project:
+  name: "End-to-End Multi-Document RAG"
+  version: "1.0"
+
+
+# 2. MODEL CONFIGURATION
+models:
+  embeddings:
+    provider: "huggingface"
+    model_name: "sentence-transformers/all-MiniLM-L6-v2"
+    device: "cpu"
+
+  judge:
+    provider: "groq"
+    model_name: "openai/gpt-oss-20b"
+    temperature: 0.0
+
+
+# 3. RETRIEVER CONFIGURATION
+retriever:
+  search_type: "mmr"
+  top_k: 3
+  fetch_k: 10
+  lambda_mult: 0.5
+
+
+# 4. EVALUATION THRESHOLDS
+thresholds:
+  component:
+    retriever:
+      contextual_precision: 0.7
+      contextual_recall: 0.7
+
+    generator:
+      faithfulness: null
+      answer_relevancy: null
+
+  pipeline:
+    contextual_relevancy: null
+    faithfulness: null
+    answer_relevancy: null
+
+
+# 5. DIRECTORY PATHS
+paths:
+  documents: "evaluation/test_documents"
+  indexes: "evaluation/test_indexes"
+  datasets: "evaluation/datasets"
+  reports: "evaluation/reports"
+
+
+# 6. DATASET PATHS
+datasets:
+  component:
+    retriever: "evaluation/datasets/component/retriever_eval.json"
+    generator: "evaluation/datasets/component/generator_eval.json"
+
+  pipeline:
+    rag_triad: "evaluation/datasets/pipeline/rag_triad_eval.json"
+
+  application:
+    operations: "evaluation/datasets/application/operations/operations_eval.json"
+    quality: "evaluation/datasets/application/quality/quality_eval.json"
+    safety: "evaluation/datasets/application/safety/safety_eval.json"
+
+
+# 7. REPORT CONFIGURATION
+reports:
+  format: "json"
+  include_reason: true
+  save_retrieved_context: true
+
+
+# =============================================================================
+# WORKFLOW
+# =============================================================================
+
+# 1. Load evaluation configuration.
+# 2. Initialize embedding and judge model settings.
+# 3. Configure retriever parameters.
+# 4. Define evaluation metric thresholds.
+# 5. Resolve dataset, index and report directories.
+# 6. Share configuration across evaluation modules.
+
+
+# =============================================================================
+# ASCII FLOWCHART
+# =============================================================================
+
+#       evaluation_config.yaml
+#                |
+#                v
+#       Load Configuration
+#                |
+#        +-------+-------+
+#        |       |       |
+#        v       v       v
+#      Models Retriever Thresholds
+#        |       |       |
+#        +-------+-------+
+#                |
+#                v
+#         Evaluation Paths
+#                |
+#                v
+#       Evaluation Modules
+#
+# =============================================================================

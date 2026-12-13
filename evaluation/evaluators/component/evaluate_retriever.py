@@ -33,8 +33,8 @@ from multi_doc_chat.utils.model_loader import ModelLoader
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 DATASET_PATH = PROJECT_ROOT / "evaluation" / "datasets" / "component" / "retriever_eval.json"
-INDEX_BASE_DIR = PROJECT_ROOT / "evaluation" / "test_indexes"
-REPORT_DIR = PROJECT_ROOT / "evaluation" / "reports" / "component"
+INDEX_BASE_DIR = PROJECT_ROOT / "evaluation" / "fixtures" / "test_indexes"
+REPORT_DIR = PROJECT_ROOT / "evaluation" / "reports" / "component" / "retriever_reports"
 
 TOP_K, FETCH_K, LAMBDA_MULT, THRESHOLD = 3, 10, 0.5, 0.7
 

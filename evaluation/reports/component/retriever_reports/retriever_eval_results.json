@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T11:29:17.578562+00:00",
+  "generated_at": "2026-12-12T13:16:53.831585+00:00",
   "dataset_name": "Attention Is All You Need Retriever Evaluation",
   "dataset_version": "1.1",
   "embedding_model": "Configured by ModelLoader",
@@ -27,12 +27,12 @@
       "contextual_precision": {
         "score": 0.8333333333333333,
         "passed": true,
-        "reason": "The score is 0.83 because node 1 and node 3 provide clear architectural descriptions, but node 2, which is irrelevant, is ranked between them. The reason for node 1 is \"The snippet states \\\"The Transformer follows this overall architecture using stacked self-attention and point‑wise, fully connected layers for both the encoder and decoder\\\" which directly describes the architecture.\" The reason for node 2 is \"While it mentions the Transformer and attention heads, it focuses on model variations and performance metrics rather than the core architectural description, so it does not directly support the expected answer.\" The reason for node 3 is \"It explicitly says \\\"In this work we propose the Transformer, a model architecture eschewing recurrence and instead relying entirely on an attention mechanism...\\\" which matches the expected description.\" Because the irrelevant node 2 is ranked higher than the relevant node 3, the contextual precision is 0.83 rather than 1."
+        "reason": "The score is 0.83 because the relevant nodes (rank 1 and 3) are correctly positioned above the irrelevant node (rank 2), but the presence of the irrelevant node between them slightly lowers precision. The second node’s reason, \"While it mentions the Transformer, it only discusses model variations and performance metrics, not the architectural details needed to answer the question,\" shows why it should be ranked lower than the first and third nodes."
       },
       "contextual_recall": {
         "score": 1.0,
         "passed": true,
-        "reason": "The score is 1.00 because sentence 1 is fully supported by node 3 in retrieval context and sentence 2 is fully supported by node 1 in retrieval context, covering all aspects of the expected output."
+        "reason": "The score is 1.00 because every sentence in the expected output is fully supported by the retrieval context: sentence 1 is backed by node 3 in retrieval context, and sentence 2 is backed by node 1 in retrieval context."
       }
     },
     {
@@ -47,14 +47,14 @@
         "Multi-head attention allows the model to jointly attend to information from different representation\nsubspaces at different positions. With a single attention head, averaging inhibits this.\nMultiHead(Q,K,V ) = Concat(head 1,..., headh)W O\nwhere headi = Attention(QW Qi ,KW Ki ,VW Vi )\nWhere the projections are parameter matricesW Qi ∈ Rdmodel×dk,W Ki ∈ Rdmodel×dk,W Vi ∈ Rdmodel×dv\nandW O∈ Rhdv×dmodel.\nIn this work we employ h = 8 parallel attention layers, or heads. For each of these we use\ndk =dv =dmodel/h = 64. Due to the reduced dimension of each head, the total computational cost\nis similar to that of single-head attention with full dimensionality.\n3.2.3 Applications of Attention in our Model\nThe Transformer uses multi-head attention in three different ways:\n• In \"encoder-decoder attention\" layers, the queries come from the previous decoder layer,\nand the memory keys and values come from the output of the encoder. This allows every"
       ],
       "contextual_precision": {
-        "score": 1.0,
+        "score": 0.8333333333333333,
         "passed": true,
-        "reason": "The score is 1.00 because the only relevant node (node 1) is ranked above all irrelevant nodes (nodes 2 and 3). Node 1’s reason states that \"the Transformer is the ﬁrst transduction model relying entirely on self‑attention to compute representations of its input and output without using sequence‑aligned RNNs or convolution,\" directly supporting the definition of self‑attention. In contrast, node 2’s reason says it discusses laws and voting with no mention of self‑attention or Transformers, and node 3’s reason notes it talks about multi‑head attention but does not explicitly refer to self‑attention or single‑sequence relationships. Thus all irrelevant nodes are correctly placed below the relevant node, yielding a perfect contextual precision score."
+        "reason": "The score is 0.83 because the second node, ranked 2, contains unrelated text about American governments and voting laws, with no mention of self‑attention or Transformers, which lowers precision, while the first and third nodes, ranked 1 and 3, provide direct definitions and explanations of self‑attention."
       },
       "contextual_recall": {
         "score": 1.0,
         "passed": true,
-        "reason": "The score is 1.00 because sentence 1 of the expected output is fully supported by the 1st node in retrieval context, which explicitly describes self‑attention computing representations and capturing relationships without recurrent processing, leaving no unsupportive gaps."
+        "reason": "The score is 1.00 because sentence 1 of the expected output is fully supported by the 1st node in retrieval context, which explicitly describes self‑attention computing representations and capturing relationships without recurrent processing, and there are no unsupportive reasons."
       }
     },
     {
@@ -69,12 +69,14 @@
         "Attention Visualizations\nInput-Input Layer5\nIt\nis\nin\nthis\nspirit\nthat\na\nmajority\nof\nAmerican\ngovernments\nhave\npassed\nnew\nlaws\nsince\n2009\nmaking\nthe\nregistration\nor\nvoting\nprocess\nmore\ndifficult\n.\n<EOS>\n<pad>\n<pad>\n<pad>\n<pad>\n<pad>\n<pad>\nIt\nis\nin\nthis\nspirit\nthat\na\nmajority\nof\nAmerican\ngovernments\nhave\npassed\nnew\nlaws\nsince\n2009\nmaking\nthe\nregistration\nor\nvoting\nprocess\nmore\ndifficult\n.\n<EOS>\n<pad>\n<pad>\n<pad>\n<pad>\n<pad>\n<pad>\nFigure 3: An example of the attention mechanism following long-distance dependencies in the\nencoder self-attention in layer 5 of 6. Many of the attention heads attend to a distant dependency of\nthe verb ‘making’, completing the phrase ‘making...more difﬁcult’. Attentions here shown only for\nthe word ‘making’. Different colors represent different heads. Best viewed in color.\n13"
       ],
       "contextual_precision": {
-        "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01k0epq2vhe5ja70wgp0sdqr8b` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 5550, Requested 2494. Please try again in 329.999999ms. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', 'type': 'tokens', 'code': 'rate_limit_exceeded'}}"
+        "score": 1.0,
+        "passed": true,
+        "reason": "The score is 1.00 because node 1 contains the exact sentence \"Multi-head attention allows the model to jointly attend to information from different representation subspaces at different positions. With a single attention head, averaging inhibits this.\" which directly matches the expected answer, while nodes 2 and 3 lack this key explanatory content and are therefore irrelevant and ranked lower."
       },
       "contextual_recall": {
         "score": 1.0,
         "passed": true,
-        "reason": "The score is 1.00 because the single sentence in the expected output is fully supported by node 1 in the retrieval context, matching both the multi-head attention description and the limitation of a single head."
+        "reason": "The score is 1.00 because the single sentence in the expected output is fully supported by node 1 in the retrieval context, covering both the multi-head attention benefit and the limitation of a single head."
       }
     },
     {
@@ -89,14 +91,12 @@
         "Table 1: Maximum path lengths, per-layer complexity and minimum number of sequential operations\nfor different layer types.n is the sequence length,d is the representation dimension,k is the kernel\nsize of convolutions andr the size of the neighborhood in restricted self-attention.\nLayer Type Complexity per Layer Sequential Maximum Path Length\nOperations\nSelf-Attention O(n2·d) O(1) O(1)\nRecurrent O(n·d2) O(n) O(n)\nConvolutional O(k·n·d2) O(1) O(logk(n))\nSelf-Attention (restricted) O(r·n·d) O(1) O(n/r)\ntokens in the sequence. To this end, we add \"positional encodings\" to the input embeddings at the\nbottoms of the encoder and decoder stacks. The positional encodings have the same dimensiondmodel\nas the embeddings, so that the two can be summed. There are many choices of positional encodings,\nlearned and ﬁxed [9].\nIn this work, we use sine and cosine functions of different frequencies:\nPE (pos,2i) =sin(pos/100002i/dmodel)\nPE (pos,2i+1) =cos(pos/100002i/dmodel)"
       ],
       "contextual_precision": {
-        "score": 1.0,
-        "passed": true,
-        "reason": "The score is 1.00 because the only relevant node (node 1) is ranked above all irrelevant nodes (nodes 2 and 3). Node 1’s reason states \"The first document explicitly states \\\"Encoder: The encoder is composed of a stack of N = 6 identical layers\\\" and \\\"Decoder: The decoder is also composed of a stack of N = 6 identical layers\\\", directly supporting the answer that both encoder and decoder consist of six layers.\" while nodes 2 and 3 contain no mention of the number of layers, as their reasons indicate \"The second document provides a table of computational complexities for various layer types but contains no mention of the number of layers in the Transformer encoder or decoder.\" and \"The third document discusses positional encodings and their dimensionality, with no reference to the number of layers in the encoder or decoder.\" Thus all relevant nodes are correctly prioritized, achieving perfect contextual precision."
+        "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01k0epq2vhe5ja70wgp0sdqr8b` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6106, Requested 2008. Please try again in 855ms. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', 'type': 'tokens', 'code': 'rate_limit_exceeded'}}"
       },
       "contextual_recall": {
         "score": 1.0,
         "passed": true,
-        "reason": "The score is 1.00 because the sentence is fully supported by node 1 in retrieval context, which explicitly states that both the encoder and decoder consist of six stacked layers."
+        "reason": "The score is 1.00 because the sentence is fully supported by node 1 in retrieval context."
       }
     },
     {
@@ -111,12 +111,12 @@
         "from layer to layer. Another way of describing this is as two convolutions with kernel size 1.\nThe dimensionality of input and output is dmodel = 512 , and the inner-layer has dimensionality\ndf f = 2048.\n3.4 Embeddings and Softmax\nSimilarly to other sequence transduction models, we use learned embeddings to convert the input\ntokens and output tokens to vectors of dimensiondmodel. We also use the usual learned linear transfor-\nmation and softmax function to convert the decoder output to predicted next-token probabilities. In\nour model, we share the same weight matrix between the two embedding layers and the pre-softmax\nlinear transformation, similar to [30]. In the embedding layers, we multiply those weights by√dmodel.\n3.5 Positional Encoding\nSince our model contains no recurrence and no convolution, in order for the model to make use of the\norder of the sequence, we must inject some information about the relative or absolute position of the\n5"
       ],
       "contextual_precision": {
-        "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01k0epq2vhe5ja70wgp0sdqr8b` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 5627, Requested 2412. Please try again in 292.5ms. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', 'type': 'tokens', 'code': 'rate_limit_exceeded'}}"
-      },
-      "contextual_recall": {
         "score": 1.0,
         "passed": true,
-        "reason": "The score is 1.00 because the sentence is fully supported by node 1 in the retrieval context."
+        "reason": "The score is 1.00 because the relevant node (node 1) is ranked before all irrelevant nodes (nodes 2 and 3). The first node’s reason – \"The first document explicitly states that each encoder layer has \"two sub-layers. The ﬁrst is a multi-head self-attention mechanism, and the second is a simple, position-wise fully connected feed-forward network.\" – clearly matches the query, while the second and third nodes’ reasons – \"The second document discusses two convolutions with kernel size 1 and dimensionalities, but does not mention encoder sublayers or the multi-head self-attention and feed-forward network structure.\" and \"The third document focuses on embeddings, linear transformations, and softmax, with no reference to encoder sublayers or their composition.\" – do not. Since all irrelevant nodes are correctly placed lower, the contextual precision cannot be higher than 1.00. "
+      },
+      "contextual_recall": {
+        "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01k0epq2vhe5ja70wgp0sdqr8b` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 5920, Requested 2279. Please try again in 1.4925s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', 'type': 'tokens', 'code': 'rate_limit_exceeded'}}"
       }
     },
     {
@@ -131,12 +131,14 @@
         "because it may allow the model to extrapolate to sequence lengths longer than the ones encountered\nduring training.\n4 Why Self-Attention\nIn this section we compare various aspects of self-attention layers to the recurrent and convolu-\ntional layers commonly used for mapping one variable-length sequence of symbol representations\n(x1,...,x n) to another sequence of equal length (z1,...,z n), with xi,z i∈ Rd, such as a hidden\nlayer in a typical sequence transduction encoder or decoder. Motivating our use of self-attention we\nconsider three desiderata.\nOne is the total computational complexity per layer. Another is the amount of computation that can\nbe parallelized, as measured by the minimum number of sequential operations required.\nThe third is the path length between long-range dependencies in the network. Learning long-range\ndependencies is a key challenge in many sequence transduction tasks. One key factor affecting the"
       ],
       "contextual_precision": {
-        "error": "BadRequestError: Error code: 400 - {'error': {'message': \"Failed to generate JSON. Please adjust your prompt. See 'failed_generation' for more details.\", 'type': 'invalid_request_error', 'code': 'json_validate_failed', 'failed_generation': '{\"reason\":\"The score is 0.00 because none of the top‑ranked nodes contain the needed information about masking in the Transformer decoder. Node 1 states, \\\\\"The first context describes the decoder architecture but does not mention masking or the autoregressive property: it only states \\'Decoder: The decoder is also composed of a stack of N = 6 identical layers.\\' without any reference to preventing attention to subsequent positions.\\\\\" Node 2 adds, \\\\\"The second context is unrelated political text about American governments and voting laws, with no mention of Transformers or masking.\\\\\" Node 3 says, \\\\\"The third context discusses self‑attention in sequence transduction but contains no mention of masking or autoregressive constraints: it only talks about \\'self‑attention layers\\' and computational complexity.\\\\\" Since all three nodes are irrelevant, no relevant node is ranked higher than an irrelevant one, yielding a contextual precision of 0.00.}}'}}"
+        "score": 0.0,
+        "passed": false,
+        "reason": "The score is 0.00 because all three nodes are irrelevant: node 1 states \"The first context describes the Transformer decoder architecture but does not mention masking or the autoregressive property: it only states ...\"; node 2 says \"The second context is a garbled mix of attention visualizations and unrelated political text; it contains no mention of masking or decoder self‑attention: ...\"; node 3 notes \"The third context discusses self‑attention and sequence transduction but does not address masking or the autoregressive property: ...\". Since none of the nodes provide the required information, the contextual precision remains zero."
       },
       "contextual_recall": {
         "score": 0.0,
         "passed": false,
-        "reason": "The score is 0.00 because none of the nodes (1st, 2nd, 3rd) mention masking or the autoregressive property, so the expected output cannot be supported by the retrieval context."
+        "reason": "The score is 0.00 because sentence 1 cannot be supported; none of the nodes in retrieval context mention masking or autoregressive behavior."
       }
     },
     {
@@ -151,14 +153,14 @@
         "3.2.2 Multi-Head Attention\nInstead of performing a single attention function withdmodel-dimensional keys, values and queries,\nwe found it beneﬁcial to linearly project the queries, keys and valuesh times with different, learned\nlinear projections todk,dk anddv dimensions, respectively. On each of these projected versions of\nqueries, keys and values we then perform the attention function in parallel, yieldingdv-dimensional\noutput values. These are concatenated and once again projected, resulting in the ﬁnal values, as\ndepicted in Figure 2.\n4To illustrate why the dot products get large, assume that the components of q and k are independent random\nvariables with mean 0 and variance 1. Then their dot product, q · k = ∑dki=1 qiki, has mean 0 and variance dk.\n4"
       ],
       "contextual_precision": {
-        "score": 1.0,
+        "score": 0.8333333333333333,
         "passed": true,
-        "reason": "The score is 1.00 because the only relevant node (node 1) is ranked above all irrelevant nodes (nodes 2 and 3). Node 1’s reason states, \"The first context explicitly discusses dot‑product attention and the scaling factor '1√dk', which directly explains the scaling in the formula softmax(QK^T / sqrt(d_k))V,\" clearly providing the needed information. Nodes 2 and 3 are irrelevant, as their reasons state, \"The second context contains only text about the law and does not mention attention mechanisms or any related concepts,\" and \"The third context talks about multi‑head attention and dot‑product magnitude, but it does not mention the scaling factor or the specific formula for scaled dot‑product attention, so it does not provide the key information needed for the expected output,\" respectively. Since all relevant content is already ranked first, the contextual precision cannot be higher than 1.00. "
+        "reason": "The score is 0.83 because the relevant nodes (rank 1 and 3) are placed above the irrelevant node (rank 2), yet the irrelevant node still occupies a top‑ranked position, lowering precision. The first node states \"The first context explicitly discusses dot‑product attention, the scaling factor 1/√d_k, and the use of softmax: \\\"scaling factor of 1√dk\\\" and \\\"softmax function\\\".\" The third node says \"The third context explains scaling of dot products by 1/√d_k and the effect on softmax: \\\"scale the dot products by 1√dk\\\" and discusses dot‑product attention.\" The second node, however, contains no mention of attention mechanisms: \"The second context contains no mention of attention mechanisms or any related concepts; it is about a legal statement.\""
       },
       "contextual_recall": {
         "score": 1.0,
         "passed": true,
-        "reason": "The score is 1.00 because the expected output matches the retrieval context exactly, with the formula and explanation derived from node 1 in the retrieval context."
+        "reason": "The score is 1.00 because the expected output matches the content of node 1 in the retrieval context, which describes scaling the dot products by 1/√d_k and applying softmax."
       }
     },
     {
@@ -175,12 +177,12 @@
       "contextual_precision": {
         "score": 1.0,
         "passed": true,
-        "reason": "The score is 1.00 because the top-ranked node (node 1) contains the exact answer: \"h = 8\" and \"dk = dv = dmodel/h = 64\", while the lower-ranked nodes (nodes 2 and 3) lack this information, as their reasons state \"no mention of attention heads\" and \"does not provide the number of heads or their key/value dimensions\"."
+        "reason": "The score is 1.00 because the top-ranked node (node 1) contains the exact answer, while the lower-ranked nodes (node 2 and node 3) are irrelevant, as their reasons state \"The second context contains unrelated text about American governments and does not mention attention heads or dimensions.\" and \"The third context discusses attention heads in a visual example but does not specify the number of heads or their dimensions.\"."
       },
       "contextual_recall": {
         "score": 1.0,
         "passed": true,
-        "reason": "The score is 1.00 because both sentences in the expected output are directly supported by node 1 in the retrieval context, which states that the Transformer uses eight attention heads and that each head has key and value dimensions of 64."
+        "reason": "The score is 1.00 because the expected output is fully supported by node 1 in the retrieval context, which provides the details about eight attention heads and key/value dimensions of 64."
       }
     },
     {
@@ -197,12 +199,12 @@
       "contextual_precision": {
         "score": 0.5,
         "passed": false,
-        "reason": "The score is 0.50 because the relevant node (node 2) is ranked after an irrelevant node (node 1) whose reason is \"The first document describes the Transformer’s overall architecture and self‑attention but does not mention positional encodings or how the model knows word order: \\\"The Transformer follows this overall architecture using stacked self‑attention and point‑wise, fully connected layers.\\\"\" and before an irrelevant node (node 3) whose reason is \"The third document focuses on recurrent models and their sequential nature, with no mention of positional encodings: \\\"Recurrent models typically factor computation along the symbol positions of the input and output sequences.\\\"\". Thus only half of the top‑ranked nodes are relevant."
+        "reason": "The score is 0.50 because the relevant node (node 2) is ranked second while irrelevant nodes (node 1 and node 3) are ranked above it, as indicated by their reasons: \"The first document discusses the Transformer architecture and self‑attention but does not mention positional encodings or how the model knows word order without recurrence.\" and \"The third document focuses on recurrent models and sequential computation, with no reference to positional encodings or the Transformer’s method of encoding order.\""
       },
       "contextual_recall": {
-        "score": 1.0,
-        "passed": true,
-        "reason": "The score is 1.00 because the sentence is fully supported by node 2 in retrieval context, confirming the use of positional encodings in Transformers."
+        "score": 0.0,
+        "passed": false,
+        "reason": "The score is 0.00 because the expected sentence about positional encodings and lack of recurrence/convolution is not supported by any node in the retrieval context; node 2 mentions a different type of embedding and does not provide the required information."
       }
     },
     {
@@ -219,12 +221,12 @@
       "contextual_precision": {
         "score": 1.0,
         "passed": true,
-        "reason": "The score is 1.00 because the only relevant node (node 1) is ranked higher than the irrelevant nodes (nodes 2 and 3). Node 1’s reason states \"new state‑of‑the‑art BLEU score of 28.4\" and \"our big model achieves a BLEU score of 41.0\", directly answering the question, while node 2’s reason says it \"does not mention the 28.4 or 41.8 scores relevant to the question\" and node 3’s reason notes it \"contains parsing results and no translation BLEU scores\", so they are correctly placed lower in the ranking."
+        "reason": "The score is 1.00 because the only relevant node (node 1) appears before all irrelevant nodes (nodes 2 and 3). The first node states \"establishing a new state‑of‑the‑art BLEU score of 28.4\" for English‑to‑German and \"our big model achieves a BLEU score of 41.0\" for English‑to‑French, matching the query, while the second node lists other BLEU scores that do not match the WMT 2014 tasks and the third node discusses constituency parsing with no BLEU scores."
       },
       "contextual_recall": {
-        "score": 0.0,
-        "passed": false,
-        "reason": "The score is 0.00 because there is no supportive evidence in the retrieval context and the only available evidence contradicts the expected output (the French BLEU score does not match)."
+        "score": 1.0,
+        "passed": true,
+        "reason": "The score is 1.00 because the sentence about BLEU scores is directly supported by node 1 in retrieval context."
       }
     }
   ]

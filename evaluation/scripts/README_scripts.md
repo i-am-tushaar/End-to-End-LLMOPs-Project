@@ -6,7 +6,7 @@ The `evaluation/scripts/` directory contains supporting scripts used to prepare 
 
 These scripts support the main evaluators. They do not replace the main component, pipeline, or application evaluators.
 
-Run commands from the repository root using Python module execution (`python -m ...`) so project imports resolve correctly.
+Run commands from the repository root using `uv run python -m ...` so the project uses its managed environment and project imports resolve correctly.
 
 ## 2. Folder structure
 
@@ -28,7 +28,7 @@ Contains scripts that prepare or manage resources required for evaluation.
 ### `retriever/`
 Contains scripts that investigate and measure retriever behavior: strategy comparisons, focused diagnostics, and human-annotated relevance metrics.
 
-Future supporting scripts can be added to `generator/`, `pipeline/`, or `application/` when those workflows are implemented.
+Future supporting scripts can be added to `generator/`, `pipeline/`, or `application/` when those workflows are implemented. The focused diagnostic script has its own `diagnose_retriever/` directory because it is maintained separately from the broader retriever comparison and relevance-evaluation scripts.
 
 ---
 
@@ -77,7 +77,7 @@ evaluation/fixtures/
 
 **Run**
 ```cmd
-python -m evaluation.scripts.index_management.build_first_eval_index
+uv run python -m evaluation.scripts.index_management.build_first_eval_index
 ```
 
 The script stops if `index.faiss` or `index.pkl` already exists in the target session directory. Do not remove an existing index unless you intend to rebuild it and have confirmed it is no longer needed.
@@ -94,7 +94,7 @@ The script stops if `index.faiss` or `index.pkl` already exists in the target se
 3. **MMR:** selects the top 3 using Maximal Marginal Relevance, balancing relevance and diversity.
 
 **Inputs**
-- Dataset: `evaluation/datasets/component/retriever_eval.json`
+- Dataset: `evaluation/datasets/component/retriever/retriever_eval.json`
 - Index: `evaluation/fixtures/test_indexes/attention_is_all_you_need/`
 
 **Important variables**
@@ -124,23 +124,69 @@ evaluation/reports/component/retriever_reports/
 
 **Run**
 ```cmd
-python -m evaluation.scripts.retriever.compare_retrieval_strategies
+uv run python -m evaluation.scripts.retriever.compare_retrieval_strategies
 ```
 
 ---
 
-### 3.3 `retriever/diagnose_retriever.py`
+### 3.3 `diagnose_retriever/diagnose_retriever.py`
 
-**Purpose:** Investigates retrieval behavior for one focused question:
+**Purpose:** Investigates two focused retriever questions from the Transformer paper:
 
-> Why does the Transformer decoder use masking during self-attention?
+- **Q6:** Why does the Transformer decoder use masking during self-attention?
+- **Q9:** How does positional encoding provide position information to the Transformer?
 
-It runs Similarity Search, Similarity + Cross-Encoder reranking, and MMR against the same evaluation index.
+The script compares Similarity Search, Similarity + Cross-Encoder reranking, and MMR against the same evaluation FAISS index.
+
+**Candidate retrieval and reranking**
+
+- Retrieves a candidate pool of up to 20 chunks for inspection.
+- Uses `BAAI/bge-reranker-base` to score query/document pairs locally.
+- Sorts the candidate chunks by Cross-Encoder score and displays their Cross-Encoder rank, original FAISS rank, score, page metadata, keyword matches, and content preview.
+- Displays the top-three results for the retrieval strategies being compared.
 
 **Important variables**
 
 | Variable | Responsibility |
 |---|---|
+| `PROJECT_ROOT` | Resolves the repository root from the script location. |
+| `INDEX_PATH` | Points to the evaluation FAISS index. |
+| `TOP_K` | Number of final documents displayed (3). |
+| `FETCH_K` | Candidate pool size used for inspection (20). |
+| `LAMBDA_MULT` | MMR relevance/diversity balance (0.5). |
+| Query definitions | Store the focused Q6 and Q9 questions and their diagnostic keyword terms. |
+
+**Function**
+
+- `score_and_display_candidates(query, candidates, reranker, keywords, top_k)`: builds query/document pairs, scores the candidates with the Cross-Encoder, sorts them by score, displays ranking details and returns the top-ranked documents.
+
+The rest of the script loads the evaluation retriever and reranker, runs the retrieval strategies for Q6 and Q9, and prints the diagnostic results.
+
+**Recorded observations**
+
+- **Q6:** The identified decoder-masking passage moved from FAISS rank 4 to Cross-Encoder rank 1, with a Cross-Encoder score of `0.6750`.
+- **Q9:** A potentially relevant passage about replacing sinusoidal positional encodings with learned positional embeddings was present at FAISS rank 16. The Cross-Encoder placed it at rank 10, with a score of `0.1036`, outside the top three.
+- For both questions, keyword-match counts are simple diagnostic observations. They are not formal Precision@K, Recall@K, MRR, or DeepEval scores.
+
+**Why it is used:** It helps investigate whether useful passages are present in the initial candidate pool and whether Cross-Encoder reranking promotes them into the final results.
+
+**Important limitations**
+
+- The diagnostic covers only Q6 and Q9, so it is not a complete evaluation of retriever quality.
+- Keyword matching is a simple text-based signal. It does not prove semantic relevance.
+- A potentially relevant chunk at a low rank should be reviewed in context before treating it as a confirmed relevant result.
+- The diagnostic does not make Groq judge calls.
+- The production retriever and reranker implementations are not modified by this diagnostic script.
+
+**Run**
+
+```cmd
+uv run python evaluation\\scripts\\diagnose_retriever\\diagnose_retriever.py
+```
+
+This script prints diagnostic output to the terminal. It does not write a JSON report.
+
+---|---|
 | `PROJECT_ROOT` | Resolves the repository root. |
 | `INDEX_PATH` | Points to the evaluation FAISS index. |
 | `QUERY` | The diagnostic question. |
@@ -160,7 +206,7 @@ The rest of the script loads the retriever, runs the three strategies, displays 
 
 **Run**
 ```cmd
-python -m evaluation.scripts.retriever.diagnose_retriever
+uv run python -m evaluation.scripts.diagnose_retriever.diagnose_retriever
 ```
 
 This script prints diagnostic output to the terminal. It does not write a JSON report.
@@ -215,7 +261,7 @@ evaluation/reports/component/retriever_reports/
 
 **Run**
 ```cmd
-python -m evaluation.scripts.retriever.evaluate_retriever_relevance
+uv run python -m evaluation.scripts.retriever.evaluate_retriever_relevance
 ```
 
 ---
@@ -263,7 +309,7 @@ The scripts support a preparation → retrieval experiments → measurement work
 1. Put source evaluation documents in `evaluation/fixtures/test_documents/`.
 2. Run `build_first_eval_index.py` to create an upload copy and FAISS index.
 3. Run `compare_retrieval_strategies.py` to save the documents returned by Similarity, Cross-Encoder reranking, and MMR.
-4. Run `diagnose_retriever.py` when investigating a particular retrieval question.
+4. Run `diagnose_retriever.py` to inspect the focused Q6 and Q9 retrieval cases, including candidate scores and ranking changes.
 5. Run `evaluate_retriever_relevance.py` to calculate ranking metrics against human annotations.
 6. Review JSON reports under `evaluation/reports/component/retriever_reports/`.
 
@@ -299,22 +345,42 @@ Keep these responsibilities distinct:
 For a fresh evaluation index:
 
 ```cmd
-python -m evaluation.scripts.index_management.build_first_eval_index
+uv run python -m evaluation.scripts.index_management.build_first_eval_index
 ```
 
 Then run the supporting retriever scripts:
 
 ```cmd
-python -m evaluation.scripts.retriever.compare_retrieval_strategies
-python -m evaluation.scripts.retriever.diagnose_retriever
-python -m evaluation.scripts.retriever.evaluate_retriever_relevance
+uv run python -m evaluation.scripts.retriever.compare_retrieval_strategies
+uv run python -m evaluation.scripts.diagnose_retriever.diagnose_retriever
+uv run python -m evaluation.scripts.retriever.evaluate_retriever_relevance
 ```
 
 The index-building command is only needed when you need to create or intentionally rebuild the evaluation index. The other scripts expect the index to exist.
 
 ---
 
-## 7. Maintenance guidelines
+## 7. Dependencies and reproducibility
+
+The supporting scripts use the project's existing environment and retrieval components. Depending on the script, the relevant dependencies include:
+
+- **LangChain and FAISS:** document objects, vector-store loading, and retrieval.
+- **Hugging Face embeddings:** embedding model used with the evaluation index.
+- **Sentence Transformers:** local Cross-Encoder scoring with `BAAI/bge-reranker-base` in the focused diagnostic.
+
+The focused Cross-Encoder diagnostic runs locally on CPU in the current project setup. Inference time depends on the number and length of candidate chunks and available machine resources.
+
+For reproducible comparisons:
+
+- Use the same dataset and evaluation index when comparing retrieval strategies.
+- Keep human relevance labels query-specific and review candidate content before assigning labels.
+- Preserve existing reports before rerunning scripts that overwrite their output files.
+- Record the dataset version, index identity, model names, and relevant retrieval settings alongside results.
+- Do not interpret keyword matches as formal relevance judgments.
+
+---
+
+## 8. Maintenance guidelines
 
 - Run commands from the repository root.
 - Keep script paths aligned with the current directory structure.
@@ -326,11 +392,11 @@ The index-building command is only needed when you need to create or intentional
 - Record dataset versions and evaluation configuration so results can be reproduced.
 - Do not commit API keys, tokens, or other secrets in scripts or reports.
 
-## 8. Quick reference
+## 9. Quick reference
 
 | Script | Main job | Input | Output |
 |---|---|---|---|
 | `index_management/build_first_eval_index.py` | Build evaluation FAISS index | Sample PDF | Upload copy, FAISS files, metadata |
 | `retriever/compare_retrieval_strategies.py` | Compare three retrieval strategies | Retriever dataset + FAISS index | Strategy comparison JSON |
-| `retriever/diagnose_retriever.py` | Inspect one retrieval question | Query + FAISS index | Terminal diagnostics |
+| `diagnose_retriever/diagnose_retriever.py` | Inspect one retrieval question | Query + FAISS index | Terminal diagnostics |
 | `retriever/evaluate_retriever_relevance.py` | Score rankings against human labels | Annotated relevance dataset | Precision@K, pooled Recall@K, MRR JSON |

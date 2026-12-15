@@ -8,7 +8,7 @@ Description:
     for failed Transformer evaluation queries.
 
 Metadata:
-    Location: evaluation/scripts/retriever/
+    Location: evaluation/scripts/diagnose_retriever/
     Index: evaluation/fixtures/test_indexes/attention_is_all_you_need
     Embedding: sentence-transformers/all-MiniLM-L6-v2
     Reranker: BAAI/bge-reranker-base
@@ -32,17 +32,18 @@ Workflow:
           -> Keyword Inspection -> Compare Results
 """
 
+import sys
 from pathlib import Path
 
-from multi_doc_chat.src.document_chat.step_02_document_retriever import load_faiss_retriever
-from multi_doc_chat.src.document_chat.step_03_document_reranker import rerank_documents, get_reranker
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(PROJECT_ROOT))
 
+from multi_doc_chat.src.document_chat.step_02_document_retriever import load_faiss_retriever
+from multi_doc_chat.src.document_chat.step_03_document_reranker import get_reranker
 
 # =============================================================================
 # 1. CONFIGURATION
 # =============================================================================
-
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 INDEX_PATH = PROJECT_ROOT / "evaluation" / "fixtures" / "test_indexes" / "attention_is_all_you_need"
 
@@ -124,29 +125,40 @@ def inspect_candidate_pool(query_id, candidates, keywords):
     if matching_count == 0:
         print("WARNING: No keyword-matching chunks found in the initial candidate pool.")
 
-
 # =============================================================================
 # 5. CROSS-ENCODER SCORE INSPECTION
 # =============================================================================
 
-def display_cross_encoder_scores(query, candidates, reranker, top_k):
-    """Display raw Cross-Encoder scores for the top-ranked candidates."""
+def score_and_display_candidates(query, candidates, reranker, keywords, top_k):
+    """Score all candidates once, display their original FAISS ranks, and return top N."""
 
-    print(f"\n{'=' * 75}\nCROSS-ENCODER RAW RELEVANCE SCORES\n{'=' * 75}")
+    print(f"\n{'=' * 75}\nCROSS-ENCODER SCORES - ALL CANDIDATES\n{'=' * 75}")
 
     if not candidates:
         print("No candidates available for scoring.")
-        return
+        return []
 
     pairs = [(query, doc.page_content) for doc in candidates]
-    scores = reranker.predict(pairs)
 
-    scored_documents = sorted(zip(candidates, scores), key=lambda item: float(item[1]), reverse=True)
+    scores = reranker.predict(pairs, batch_size=2, show_progress_bar=False)
 
-    for rank, (doc, score) in enumerate(scored_documents[:top_k], start=1):
-        print(f"\nRank: {rank} | Raw Score: {float(score):.4f}")
+    scored_documents = sorted(
+        [(float(score), faiss_rank, doc) for faiss_rank, (score, doc) in enumerate(zip(scores, candidates), start=1)],
+        key=lambda item: item[0],
+        reverse=True,
+    )
+
+    for rerank_position, (score, faiss_rank, doc) in enumerate(scored_documents, start=1):
+        matched_terms = get_matched_keywords(doc.page_content, keywords)
+
+        print(f"\nCross-Encoder Rank: {rerank_position} | FAISS Rank: {faiss_rank} | Score: {score:.4f}")
         print(f"Page: {doc.metadata.get('page_label', 'Unknown')}")
-        print(f"Content: {doc.page_content[:500]}")
+        print(f"Keyword Matches: {', '.join(matched_terms) if matched_terms else 'None'}")
+        print(f"Content: {doc.page_content[:400]}")
+
+    print(f"\nTop {top_k} candidates selected from {len(scored_documents)} scored documents.")
+
+    return [doc for score, faiss_rank, doc in scored_documents[:top_k]]
 
 
 # =============================================================================
@@ -158,12 +170,14 @@ if not INDEX_PATH.exists():
 
 similarity_retriever, embeddings = load_faiss_retriever(
     index_path=str(INDEX_PATH),
-    k=FETCH_K,
-    search_type="similarity",
-)
+    k=TOP_K,
+    search_type="similarity",)
 
 vectorstore = similarity_retriever.vectorstore
 
+similarity_retriever = vectorstore.as_retriever(
+    search_type="similarity",
+    search_kwargs={"k": FETCH_K},)
 
 # =============================================================================
 # 7. CREATE MMR RETRIEVER
@@ -210,9 +224,13 @@ for query_id, query_info in QUERIES.items():
     # B. SIMILARITY + CROSS-ENCODER RERANKING
     # -------------------------------------------------------------------------
 
-    reranked_top3 = rerank_documents(question=query, documents=similarity_candidates, top_n=TOP_K)
+    reranked_top3 = score_and_display_candidates(
+    query=query,
+    candidates=similarity_candidates,
+    reranker=reranker,
+    keywords=keywords,
+    top_k=TOP_K,)
 
-    display_cross_encoder_scores(query, similarity_candidates, reranker, TOP_K)
 
     display_results(f"{query_id} - B. SIMILARITY + CROSS-ENCODER - TOP 3", reranked_top3, keywords)
 

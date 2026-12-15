@@ -185,6 +185,37 @@ The annotations provide reference relevance labels for calculating ranking metri
 
 These ranking measures help compare retrieval strategies against human relevance judgments. They are different from DeepEval Contextual Precision and Contextual Recall.
 
+### 4.5 Q6 and Q9 Diagnostic Conclusion
+
+A follow-up diagnostic inspected the full 20-candidate FAISS pool and then scored the candidates with the `BAAI/bge-reranker-base` Cross-Encoder. The Cross-Encoder scores were calculated once per query, and the candidates were sorted by those scores.
+
+#### Q6: Decoder Masking
+
+- The initial FAISS candidate pool contained keyword-matching chunks at several ranks, including ranks 3, 4, 5 and 7.
+- The Cross-Encoder promoted the decoder-masking chunk from FAISS rank 4 to Cross-Encoder rank 1, with a score of `0.6750`.
+- The top-three keyword-match counts were 1/3 for Similarity, 1/3 for Similarity + Cross-Encoder, and 0/3 for MMR.
+
+**Conclusion:** The Cross-Encoder successfully promoted the identified decoder-masking passage to the first position. However, the top-three keyword-match count remained 1/3, so this result should be described as an improvement in the position of that passage, not an overall increase in the number of keyword matches.
+
+#### Q9: Positional Encoding
+
+- The initial FAISS candidate pool contained a potentially relevant passage at FAISS rank 16. It described replacing sinusoidal positional encodings with learned positional embeddings.
+- The Cross-Encoder placed this passage at rank 10, with a score of `0.1036`, outside the top three.
+- The Cross-Encoder's top-three results were unrelated to the positional-encoding query.
+- Similarity, Similarity + Cross-Encoder, and MMR each returned 0/3 keyword-matching chunks in the top three.
+
+**Conclusion:** Q9 remains an unresolved retrieval and ranking limitation. At least one potentially relevant passage was present in the 20-candidate pool, but it was not promoted into the top three. The result warrants further investigation of query formulation, candidate retrieval and reranker behavior.
+
+#### Overall Findings and Next Steps
+
+- The Q6 result shows that the Cross-Encoder can promote an identified relevant passage when it is present in the candidate pool.
+- The Q9 result shows that having a potentially relevant passage in the candidate pool does not guarantee that it will rank in the top three.
+- These focused checks cover only Q6 and Q9. Keyword matching is a simple diagnostic aid, not a substitute for human relevance judgments or formal ranking metrics.
+- The results should be considered alongside the broader human-labelled ranking evaluation in `retriever_relevance_results.json`, not used alone to declare a winning retrieval strategy.
+- The production retriever and reranker implementations were not changed as part of this diagnostic investigation.
+
+**Next step:** Proceed with generator and end-to-end RAG pipeline evaluation, while recording Q9 as a known retriever limitation. Revisit query formulation and reranking optimization after reviewing the pipeline results. Avoid rerunning the full Groq-judged retriever evaluation while the API quota is unavailable; use the existing reports until quota is available.
+
 ## 5. How the Files Relate
 
 The diagnostic and annotation workflow follows this sequence:
@@ -260,6 +291,8 @@ retriever_eval.json + evaluation_config.yaml
 - The human relevance results depend on the quality and consistency of the manual labels.
 - The reported annotation totals (10 queries, 60 candidates, 24 relevant and 36 not relevant) describe the annotation dataset, not the performance score of a retrieval strategy.
 - Do not infer an overall winning strategy from the Q6/Q9 keyword-match counts alone. Use the full candidate comparison and the calculated ranking metrics.
+- In the follow-up diagnostic, Q6's identified decoder-masking passage moved from FAISS rank 4 to Cross-Encoder rank 1; this demonstrates a ranking improvement for that passage, not a higher top-three keyword-match count.
+- For Q9, a potentially relevant positional-encoding passage was present at FAISS rank 16 and moved to Cross-Encoder rank 10, so it remained outside the top three. Treat Q9 as an unresolved limitation rather than evidence that the reranker is universally ineffective.
 - The diagnostic files are historical evidence. Keep them when regenerating the main DeepEval report.
 - Check the report timestamp before comparing results from different runs.
 
@@ -268,6 +301,6 @@ retriever_eval.json + evaluation_config.yaml
 This folder keeps two complementary views of retriever quality:
 
 1. **DeepEval component evaluation** measures the quality of retrieved context using Contextual Precision and Contextual Recall.
-2. **Retrieval diagnostics** explain retrieval behavior, compare Similarity, Cross-Encoder reranking and MMR, and use human relevance annotations to support ranking evaluation with Precision@3, Recall@3 and MRR.
+2. **Retrieval diagnostics** explain retrieval behavior, compare Similarity, Cross-Encoder reranking and MMR, and use human relevance annotations to support ranking evaluation with Precision@3, Recall@3 and MRR. The focused Q6/Q9 follow-up is documented in Section 4.5, including the Q6 ranking improvement and the unresolved Q9 limitation.
 
 Keeping these workflows and their reports separate makes the evaluation process easier to inspect, reproduce and explain.

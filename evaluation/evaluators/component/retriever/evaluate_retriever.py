@@ -32,7 +32,7 @@ from multi_doc_chat.utils.model_loader import ModelLoader
 # 1. PROJECT CONFIGURATION
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
-DATASET_PATH = PROJECT_ROOT / "evaluation" / "datasets" / "component" / "retriever_eval.json"
+DATASET_PATH = PROJECT_ROOT / "evaluation" / "datasets" / "component" / "retriever" / "retriever_eval.json"
 INDEX_BASE_DIR = PROJECT_ROOT / "evaluation" / "fixtures" / "test_indexes"
 REPORT_DIR = PROJECT_ROOT / "evaluation" / "reports" / "component" / "retriever_reports"
 

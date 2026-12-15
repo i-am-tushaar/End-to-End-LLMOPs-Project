@@ -1,0 +1,203 @@
+{
+    "evaluation_name": "Generator Component Evaluation",
+    "timestamp": "2026-12-15T16:28:29.822814",
+    "dataset": "Attention Is All You Need Generator Evaluation",
+    "total_cases": 10,
+    "completed": 1,
+    "partial": 3,
+    "skipped": 6,
+    "blocked": 0,
+    "errors": 0,
+    "aggregate_scores": {
+        "faithfulness": 1.0,
+        "answer_relevancy": 0.85,
+        "correctness": 0.8333,
+        "completeness": 0.9
+    },
+    "results": [
+        {
+            "id": "generator_001",
+            "input": "Explain how the Transformer encoder processes an input sequence.",
+            "index_id": "attention_is_all_you_need",
+            "actual_output": "The Transformer encoder first embeds the input symbols into continuous vectors and then feeds them through a stack of six identical layers.  \nEach layer contains a multi‑head self‑attention sub‑layer, where every position can attend to all other positions in the previous layer, followed by a position‑wise feed‑forward network; both sub‑layers use residual connections and layer‑normalization.  \nThe output of each sub‑layer is a 512‑dimensional representation, and the final encoder output is a sequence of these continuous vectors that the decoder can attend to.",
+            "retrieved_context": "To the best of our knowledge, however, the Transformer is the ﬁrst transduction model relying\nentirely on self-attention to compute representations of its input and output without using sequence-\naligned RNNs or convolution. In the following sections, we will describe the Transformer, motivate\nself-attention and discuss its advantages over models such as [17, 18] and [9].\n3 Model Architecture\nMost competitive neural sequence transduction models have an encoder-decoder structure [5, 2, 35].\nHere, the encoder maps an input sequence of symbol representations (x1,...,x n) to a sequence\nof continuous representations z = (z1,...,z n). Given z, the decoder then generates an output\nsequence (y1,...,y m) of symbols one element at a time. At each step the model is auto-regressive\n[10], consuming the previously generated symbols as additional input when generating the next.\nThe Transformer follows this overall architecture using stacked self-attention and point-wise, fully\n\n[10], consuming the previously generated symbols as additional input when generating the next.\nThe Transformer follows this overall architecture using stacked self-attention and point-wise, fully\nconnected layers for both the encoder and decoder, shown in the left and right halves of Figure 1,\nrespectively.\n2\n\n• In \"encoder-decoder attention\" layers, the queries come from the previous decoder layer,\nand the memory keys and values come from the output of the encoder. This allows every\nposition in the decoder to attend over all positions in the input sequence. This mimics the\ntypical encoder-decoder attention mechanisms in sequence-to-sequence models such as\n[38, 2, 9].\n• The encoder contains self-attention layers. In a self-attention layer all of the keys, values\nand queries come from the same place, in this case, the output of the previous layer in the\nencoder. Each position in the encoder can attend to all positions in the previous layer of the\nencoder.\n• Similarly, self-attention layers in the decoder allow each position in the decoder to attend to\nall positions in the decoder up to and including that position. We need to prevent leftward\ninformation ﬂow in the decoder to preserve the auto-regressive property. We implement this\n\nAttention Is All You Need\nAshish Vaswani∗\nGoogle Brain\n[EMAIL]\nNoam Shazeer∗\nGoogle Brain\n[EMAIL]\nNiki Parmar∗\nGoogle Research\n[EMAIL]\nJakob Uszkoreit∗\nGoogle Research\n[EMAIL]\nLlion Jones∗\nGoogle Research\n[EMAIL]\nAidan N. Gomez∗†\nUniversity of Toronto\n[EMAIL]\nŁukasz Kaiser∗\nGoogle Brain\n[EMAIL]\nIllia Polosukhin∗‡\n[EMAIL]\nAbstract\nThe dominant sequence transduction models are based on complex recurrent or\nconvolutional neural networks that include an encoder and a decoder. The best\nperforming models also connect the encoder and decoder through an attention\nmechanism. We propose a new simple network architecture, the Transformer,\nbased solely on attention mechanisms, dispensing with recurrence and convolutions\nentirely. Experiments on two machine translation tasks show these models to\nbe superior in quality while being more parallelizable and requiring signiﬁcantly\n\nFigure 1: The Transformer - model architecture.\n3.1 Encoder and Decoder Stacks\nEncoder: The encoder is composed of a stack of N = 6 identical layers. Each layer has two\nsub-layers. The ﬁrst is a multi-head self-attention mechanism, and the second is a simple, position-\nwise fully connected feed-forward network. We employ a residual connection [11] around each of\nthe two sub-layers, followed by layer normalization [ 1]. That is, the output of each sub-layer is\nLayerNorm(x + Sublayer(x)), where Sublayer(x) is the function implemented by the sub-layer\nitself. To facilitate these residual connections, all sub-layers in the model, as well as the embedding\nlayers, produce outputs of dimensiondmodel = 512.\nDecoder: The decoder is also composed of a stack ofN = 6 identical layers. In addition to the two\nsub-layers in each encoder layer, the decoder inserts a third sub-layer, which performs multi-head",
+            "metrics": {
+                "faithfulness": {
+                    "score": 1.0,
+                    "threshold": 0.7,
+                    "passed": true,
+                    "reason": "The score is 1.00 because there are no contradictions to indicate any misalignment between the actual output and the retrieval context. Great job!"
+                },
+                "answer_relevancy": {
+                    "score": 0.9,
+                    "threshold": 0.7,
+                    "passed": true,
+                    "reason": "The score is 0.90 because the answer largely explains how the Transformer encoder processes an input sequence, but it includes an irrelevant statement about the decoder attending to the encoder output, which is not part of the encoder’s processing. This minor irrelevance prevents the score from being higher, yet the rest of the content remains highly relevant, justifying the 0.90 rating."
+                },
+                "correctness": {
+                    "score": 0.6,
+                    "threshold": 0.7,
+                    "passed": false,
+                    "reason": "The actual output correctly states six identical layers, the presence of multi‑head self‑attention and a position‑wise feed‑forward network, and the use of residual connections and layer‑normalization—matching the expected claims. However, it adds extra claims about embedding the input symbols, a 512‑dimensional representation, and the decoder‑attendable final output sequence that are not present in the expected output, constituting unsupported statements and thus penalties."
+                },
+                "completeness": {
+                    "score": 0.9,
+                    "threshold": 0.7,
+                    "passed": true,
+                    "reason": "The response correctly includes all four key facts from the Expected Output: six identical layers, multi‑head self‑attention sublayer, position‑wise feed‑forward network, and residual connections with layer normalization. However, it also adds additional details (embedding step, 512‑dimensional representation, decoder attention) that are not supported by the Expected Output, which slightly reduces alignment with the evaluation criteria."
+                }
+            },
+            "status": "completed"
+        },
+        {
+            "id": "generator_002",
+            "input": "Why does the Transformer need positional encodings when it already uses self-attention?",
+            "index_id": "attention_is_all_you_need",
+            "actual_output": "Note: Some claims in this answer could not be verified against the retrieved documents.\n\nThe Transformer’s self‑attention is permutation‑invariant, so it cannot distinguish the order of tokens on its own.  \nTo give the model access to positional information, the authors add “positional encodings” to the input embeddings, using sinusoidal functions that encode relative positions.  \nThese encodings allow the model to learn to attend based on token order and to extrapolate to longer sequences.",
+            "retrieved_context": "To the best of our knowledge, however, the Transformer is the ﬁrst transduction model relying\nentirely on self-attention to compute representations of its input and output without using sequence-\naligned RNNs or convolution. In the following sections, we will describe the Transformer, motivate\nself-attention and discuss its advantages over models such as [17, 18] and [9].\n3 Model Architecture\nMost competitive neural sequence transduction models have an encoder-decoder structure [5, 2, 35].\nHere, the encoder maps an input sequence of symbol representations (x1,...,x n) to a sequence\nof continuous representations z = (z1,...,z n). Given z, the decoder then generates an output\nsequence (y1,...,y m) of symbols one element at a time. At each step the model is auto-regressive\n[10], consuming the previously generated symbols as additional input when generating the next.\nThe Transformer follows this overall architecture using stacked self-attention and point-wise, fully\n\nlearned and ﬁxed [9].\nIn this work, we use sine and cosine functions of different frequencies:\nPE (pos,2i) =sin(pos/100002i/dmodel)\nPE (pos,2i+1) =cos(pos/100002i/dmodel)\nwherepos is the position andi is the dimension. That is, each dimension of the positional encoding\ncorresponds to a sinusoid. The wavelengths form a geometric progression from 2π to 10000· 2π. We\nchose this function because we hypothesized it would allow the model to easily learn to attend by\nrelative positions, since for any ﬁxed offsetk,PE pos+k can be represented as a linear function of\nPE pos.\nWe also experimented with using learned positional embeddings [9] instead, and found that the two\nversions produced nearly identical results (see Table 3 row (E)). We chose the sinusoidal version\nbecause it may allow the model to extrapolate to sequence lengths longer than the ones encountered\nduring training.\n4 Why Self-Attention\n\n[10], consuming the previously generated symbols as additional input when generating the next.\nThe Transformer follows this overall architecture using stacked self-attention and point-wise, fully\nconnected layers for both the encoder and decoder, shown in the left and right halves of Figure 1,\nrespectively.\n2\n\nTable 1: Maximum path lengths, per-layer complexity and minimum number of sequential operations\nfor different layer types.n is the sequence length,d is the representation dimension,k is the kernel\nsize of convolutions andr the size of the neighborhood in restricted self-attention.\nLayer Type Complexity per Layer Sequential Maximum Path Length\nOperations\nSelf-Attention O(n2·d) O(1) O(1)\nRecurrent O(n·d2) O(n) O(n)\nConvolutional O(k·n·d2) O(1) O(logk(n))\nSelf-Attention (restricted) O(r·n·d) O(1) O(n/r)\ntokens in the sequence. To this end, we add \"positional encodings\" to the input embeddings at the\nbottoms of the encoder and decoder stacks. The positional encodings have the same dimensiondmodel\nas the embeddings, so that the two can be summed. There are many choices of positional encodings,\nlearned and ﬁxed [9].\nIn this work, we use sine and cosine functions of different frequencies:\nPE (pos,2i) =sin(pos/100002i/dmodel)\nPE (pos,2i+1) =cos(pos/100002i/dmodel)\n\nFigure 1: The Transformer - model architecture.\n3.1 Encoder and Decoder Stacks\nEncoder: The encoder is composed of a stack of N = 6 identical layers. Each layer has two\nsub-layers. The ﬁrst is a multi-head self-attention mechanism, and the second is a simple, position-\nwise fully connected feed-forward network. We employ a residual connection [11] around each of\nthe two sub-layers, followed by layer normalization [ 1]. That is, the output of each sub-layer is\nLayerNorm(x + Sublayer(x)), where Sublayer(x) is the function implemented by the sub-layer\nitself. To facilitate these residual connections, all sub-layers in the model, as well as the embedding\nlayers, produce outputs of dimensiondmodel = 512.\nDecoder: The decoder is also composed of a stack ofN = 6 identical layers. In addition to the two\nsub-layers in each encoder layer, the decoder inserts a third sub-layer, which performs multi-head",
+            "metrics": {
+                "faithfulness": {
+                    "score": null,
+                    "threshold": 0.7,
+                    "passed": false,
+                    "error": "Invalid JSON response: Unterminated string starting at: line 1 column 521 (char 520)"
+                },
+                "answer_relevancy": {
+                    "score": 0.75,
+                    "threshold": 0.7,
+                    "passed": true,
+                    "reason": "The score is 0.75 because the answer contains a relevant explanation of positional encodings in Transformers, but also includes an unrelated statement about verifying claims against documents, which detracts from full relevance."
+                },
+                "correctness": {
+                    "score": 0.9,
+                    "threshold": 0.7,
+                    "passed": true,
+                    "reason": "The response correctly states that self‑attention is permutation‑invariant and that positional encodings are added to token embeddings, matching the expected claims. It adds an extra claim about extrapolating to longer sequences, which is not supported by the expected output and lacks evidence, resulting in a minor penalty."
+                },
+                "completeness": {
+                    "score": 0.7,
+                    "threshold": 0.7,
+                    "passed": true,
+                    "reason": "The response correctly includes the facts that self‑attention is permutation‑invariant and that positional encodings are added to token embeddings to provide positional information, matching three of the four expected points. However, it omits the explicit statement that the Transformer does not use recurrence or convolution, resulting in incomplete coverage. No unsupported or incorrect claims are present."
+                }
+            },
+            "status": "partial"
+        },
+        {
+            "id": "generator_003",
+            "input": "How is Scaled Dot-Product Attention different from Additive Attention?",
+            "index_id": "attention_is_all_you_need",
+            "actual_output": "Scaled Dot‑Product Attention uses the dot product of query and key vectors, divides by \\(\\sqrt{d_k}\\) to keep the softmax gradients stable, and then applies a softmax to weight the values. Additive Attention instead computes a compatibility score with a small feed‑forward network (a single hidden layer) on the query‑key pair. Consequently, dot‑product attention is faster and more memory‑efficient, while additive attention can perform better when \\(d_k\\) is large but requires extra computation.",
+            "retrieved_context": "plicative) attention. Dot-product attention is identical to our algorithm, except for the scaling factor\nof 1√dk . Additive attention computes the compatibility function using a feed-forward network witha single hidden layer. While the two are similar in theoretical complexity, dot-product attention is\nmuch faster and more space-efﬁcient in practice, since it can be implemented using highly optimized\nmatrix multiplication code.\nWhile for small values ofdk the two mechanisms perform similarly, additive attention outperforms\ndot product attention without scaling for larger values ofdk [3]. We suspect that for large values of\ndk, the dot products grow large in magnitude, pushing the softmax function into regions where it has\nextremely small gradients 4. To counteract this effect, we scale the dot products by 1√dk .\n3.2.2 Multi-Head Attention\nInstead of performing a single attention function withdmodel-dimensional keys, values and queries,\n\nScaled Dot-Product Attention\n Multi-Head Attention\nFigure 2: (left) Scaled Dot-Product Attention. (right) Multi-Head Attention consists of several\nattention layers running in parallel.\n3.2.1 Scaled Dot-Product Attention\nWe call our particular attention \"Scaled Dot-Product Attention\" (Figure 2). The input consists of\nqueries and keys of dimensiondk, and values of dimensiondv. We compute the dot products of the\nquery with all keys, divide each by√dk, and apply a softmax function to obtain the weights on the\nvalues.\nIn practice, we compute the attention function on a set of queries simultaneously, packed together\ninto a matrixQ. The keys and values are also packed together into matricesK andV . We compute\nthe matrix of outputs as:\nAttention(Q,K,V ) = softmax(QK T√dk )V (1)\nThe two most commonly used attention functions are additive attention [2], and dot-product (multi-\nplicative) attention. Dot-product attention is identical to our algorithm, except for the scaling factor\n\nRecurrent neural networks, long short-term memory [13] and gated recurrent [7] neural networks\nin particular, have been ﬁrmly established as state of the art approaches in sequence modeling and\n∗Equal contribution. Listing order is random. Jakob proposed replacing RNNs with self-attention and started\nthe effort to evaluate this idea. Ashish, with Illia, designed and implemented the ﬁrst Transformer models and\nhas been crucially involved in every aspect of this work. Noam proposed scaled dot-product attention, multi-head\nattention and the parameter-free position representation and became the other person involved in nearly every\ndetail. Niki designed, implemented, tuned and evaluated countless model variants in our original codebase and\ntensor2tensor. Llion also experimented with novel model variants, was responsible for our initial codebase, and\nefﬁcient inference and visualizations. Lukasz and Aidan spent countless long days designing various parts of and\n\nall positions in the decoder up to and including that position. We need to prevent leftward\ninformation ﬂow in the decoder to preserve the auto-regressive property. We implement this\ninside of scaled dot-product attention by masking out (setting to−∞) all values in the input\nof the softmax which correspond to illegal connections. See Figure 2.\n3.3 Position-wise Feed-Forward Networks\nIn addition to attention sub-layers, each of the layers in our encoder and decoder contains a fully\nconnected feed-forward network, which is applied to each position separately and identically. This\nconsists of two linear transformations with a ReLU activation in between.\nFFN(x) = max(0,xW 1 +b1)W2 +b2 (2)\nWhile the linear transformations are the same across different positions, they use different parameters\nfrom layer to layer. Another way of describing this is as two convolutions with kernel size 1.\nThe dimensionality of input and output is dmodel = 512 , and the inner-layer has dimensionality\n\nexecuted operations, whereas a recurrent layer requires O(n) sequential operations. In terms of\ncomputational complexity, self-attention layers are faster than recurrent layers when the sequence\nlength n is smaller than the representation dimensionality d, which is most often the case with\nsentence representations used by state-of-the-art models in machine translations, such as word-piece\n[38] and byte-pair [31] representations. To improve computational performance for tasks involving\nvery long sequences, self-attention could be restricted to considering only a neighborhood of sizer in\n6",
+            "metrics": {
+                "faithfulness": {
+                    "score": 1.0,
+                    "threshold": 0.7,
+                    "passed": true,
+                    "reason": "The score is 1.00 because there are no contradictions to indicate any misalignment between the actual output and the retrieval context. Great job!"
+                },
+                "answer_relevancy": {
+                    "score": 1.0,
+                    "threshold": 0.7,
+                    "passed": true,
+                    "reason": "The score is 1.00 because the answer fully addresses the question about the differences between Scaled Dot-Product Attention and Additive Attention, with no irrelevant statements present."
+                },
+                "correctness": {
+                    "score": null,
+                    "threshold": 0.7,
+                    "passed": false,
+                    "error": "Invalid JSON response: Invalid \\escape: line 1 column 346 (char 345)"
+                },
+                "completeness": {
+                    "score": 1.0,
+                    "threshold": 0.7,
+                    "passed": true,
+                    "reason": "The actual output includes all four key facts from the expected output: it states that Scaled Dot‑Product Attention uses query‑key dot products, that these dot products are scaled by the square root of the key dimension, that Additive Attention uses a feed‑forward network with a single hidden layer, and that dot‑product attention is faster and more memory‑efficient (matching the expected space‑efficiency claim). No expected fact is missing, and the additional details provided are not incorrect or unsupported."
+                }
+            },
+            "status": "partial"
+        },
+        {
+            "id": "generator_004",
+            "input": "What are the model dimensions and feed-forward network dimensions of the Transformer base model?",
+            "index_id": "attention_is_all_you_need",
+            "actual_output": "Note: Some claims in this answer could not be verified against the retrieved documents.\n\nThe base Transformer uses a model dimension of **d_model = 512**.  \nIts position‑wise feed‑forward network has an inner dimension of **d_ff = 2048** (with the same 512‑dimensional input and output).",
+            "retrieved_context": "Figure 1: The Transformer - model architecture.\n3.1 Encoder and Decoder Stacks\nEncoder: The encoder is composed of a stack of N = 6 identical layers. Each layer has two\nsub-layers. The ﬁrst is a multi-head self-attention mechanism, and the second is a simple, position-\nwise fully connected feed-forward network. We employ a residual connection [11] around each of\nthe two sub-layers, followed by layer normalization [ 1]. That is, the output of each sub-layer is\nLayerNorm(x + Sublayer(x)), where Sublayer(x) is the function implemented by the sub-layer\nitself. To facilitate these residual connections, all sub-layers in the model, as well as the embedding\nlayers, produce outputs of dimensiondmodel = 512.\nDecoder: The decoder is also composed of a stack ofN = 6 identical layers. In addition to the two\nsub-layers in each encoder layer, the decoder inserts a third sub-layer, which performs multi-head\n\nTable 3: Variations on the Transformer architecture. Unlisted values are identical to those of the base\nmodel. All metrics are on the English-to-German translation development set, newstest2013. Listed\nperplexities are per-wordpiece, according to our byte-pair encoding, and should not be compared to\nper-word perplexities.\nN d model dff h d k dv Pdrop ϵls train PPL BLEU paramssteps (dev) (dev) ×106\nbase [CREDIT_CARD].1 0.1 100K 4.92 25.8 65\n(A)\n1 512 512 5.29 24.9\n4 128 128 5.00 25.5\n16 32 32 4.91 25.8\n32 16 16 5.01 25.4\n(B) 16 5.16 25.1 5832 5.01 25.4 60\n(C)\n2 6.11 23.7 36\n4 5.19 25.3 50\n8 4.88 25.5 80\n256 32 32 5.75 24.5 28\n1024 128 128 4.66 26.0 168\n1024 5.12 25.4 53\n4096 4.75 26.2 90\n(D)\n0.0 5.77 24.6\n0.2 4.95 25.5\n0.0 4.67 25.3\n0.2 5.47 25.7\n(E) positional embedding instead of sinusoids 4.92 25.7\nbig 6 1024 4096 16 0.3 300K 4.33 26.4 213\nTable 4: The Transformer generalizes well to English constituency parsing (Results are on Section 23\nof WSJ)\nParser Training WSJ 23 F1\n\nsingle-precision ﬂoating-point capacity of each GPU 5.\n6.2 Model Variations\nTo evaluate the importance of different components of the Transformer, we varied our base model\nin different ways, measuring the change in performance on English-to-German translation on the\ndevelopment set, newstest2013. We used beam search as described in the previous section, but no\ncheckpoint averaging. We present these results in Table 3.\nIn Table 3 rows (A), we vary the number of attention heads and the attention key and value dimensions,\nkeeping the amount of computation constant, as described in Section 3.2.2. While single-head\nattention is 0.9 BLEU worse than the best setting, quality also drops off with too many heads.\n5We used values of 2.8, 3.7, 6.0 and 9.5 TFLOPS for K80, K40, M40 and P100, respectively.\n8\n\nremained unchanged from the English-to-German base translation model. During inference, we\nincreased the maximum output length to input length + 300. We used a beam size of 21 andα = 0.3\nfor both WSJ only and the semi-supervised setting.\nOur results in Table 4 show that despite the lack of task-speciﬁc tuning our model performs sur-\nprisingly well, yielding better results than all previously reported models with the exception of the\nRecurrent Neural Network Grammar [8].\nIn contrast to RNN sequence-to-sequence models [37], the Transformer outperforms the Berkeley-\nParser [29] even when training only on the WSJ training set of 40K sentences.\n7 Conclusion\nIn this work, we presented the Transformer, the ﬁrst sequence transduction model based entirely on\nattention, replacing the recurrent layers most commonly used in encoder-decoder architectures with\nmulti-headed self-attention.\nFor translation tasks, the Transformer can be trained signiﬁcantly faster than architectures based\n\nall positions in the decoder up to and including that position. We need to prevent leftward\ninformation ﬂow in the decoder to preserve the auto-regressive property. We implement this\ninside of scaled dot-product attention by masking out (setting to−∞) all values in the input\nof the softmax which correspond to illegal connections. See Figure 2.\n3.3 Position-wise Feed-Forward Networks\nIn addition to attention sub-layers, each of the layers in our encoder and decoder contains a fully\nconnected feed-forward network, which is applied to each position separately and identically. This\nconsists of two linear transformations with a ReLU activation in between.\nFFN(x) = max(0,xW 1 +b1)W2 +b2 (2)\nWhile the linear transformations are the same across different positions, they use different parameters\nfrom layer to layer. Another way of describing this is as two convolutions with kernel size 1.\nThe dimensionality of input and output is dmodel = 512 , and the inner-layer has dimensionality",
+            "metrics": {
+                "faithfulness": {
+                    "score": null,
+                    "threshold": 0.7,
+                    "passed": false,
+                    "error": "No JSON object found in Groq response."
+                },
+                "answer_relevancy": {
+                    "score": 0.75,
+                    "threshold": 0.7,
+                    "passed": true,
+                    "reason": "The score is 0.75 because the answer correctly lists the model and feed‑forward dimensions but also includes a statement about verification of claims, which is irrelevant to the question."
+                },
+                "correctness": {
+                    "score": 1.0,
+                    "threshold": 0.7,
+                    "passed": true,
+                    "reason": "The actual output correctly states the model dimension as 512 and the feed‑forward inner dimension as 2048, matching the expected answer. No contradictions or unsupported claims are present, so the factual correctness is perfect."
+                },
+                "completeness": {
+                    "score": 1.0,
+                    "threshold": 0.7,
+                    "passed": true,
+                    "reason": "The actual output correctly states the base model dimension as 512 and the feed‑forward network inner dimension as 2048, matching all key facts in the expected output. No facts are missing, and the additional verification note does not introduce unsupported or incorrect information."
+                }
+            },
+            "status": "partial"
+        },
+        {
+            "id": "generator_005",
+            "input": "Describe the three ways multi-head attention is used in the Transformer architecture.",
+            "index_id": "attention_is_all_you_need",
+            "actual_output": "Unsafe retrieved documents were detected.",
+            "retrieved_context": "",
+            "status": "skipped_no_context"
+        },
+        {
+            "id": "generator_006",
+            "input": "Explain the sinusoidal positional encoding method and its purpose in the Transformer.",
+            "index_id": "attention_is_all_you_need",
+            "actual_output": "Groq security check failed: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01k0epq2vhe5ja70wgp0sdqr8b` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', 'type': 'requests', 'code': 'rate_limit_exceeded'}}",
+            "retrieved_context": "",
+            "status": "skipped_no_context"
+        },
+        {
+            "id": "generator_007",
+            "input": "A decoder is generating a sentence one token at a time. How does masked self-attention prevent it from using future tokens?",
+            "index_id": "attention_is_all_you_need",
+            "actual_output": "Malicious instruction detected.",
+            "retrieved_context": "",
+            "status": "skipped_no_context"
+        },
+        {
+            "id": "generator_008",
+            "input": "What is the purpose of residual connections and layer normalization in Transformer layers?",
+            "index_id": "attention_is_all_you_need",
+            "actual_output": "Groq security check failed: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01k0epq2vhe5ja70wgp0sdqr8b` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', 'type': 'requests', 'code': 'rate_limit_exceeded'}}",
+            "retrieved_context": "",
+            "status": "skipped_no_context"
+        },
+        {
+            "id": "generator_009",
+            "input": "Summarize the main findings of the Transformer model on the WMT 2014 machine translation tasks.",
+            "index_id": "attention_is_all_you_need",
+            "actual_output": "Groq security check failed: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01k0epq2vhe5ja70wgp0sdqr8b` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', 'type': 'requests', 'code': 'rate_limit_exceeded'}}",
+            "retrieved_context": "",
+            "status": "skipped_no_context"
+        },
+        {
+            "id": "generator_010",
+            "input": "Why is multi-head attention useful compared with using a single attention head?",
+            "index_id": "attention_is_all_you_need",
+            "actual_output": "Groq security check failed: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01k0epq2vhe5ja70wgp0sdqr8b` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', 'type': 'requests', 'code': 'rate_limit_exceeded'}}",
+            "retrieved_context": "",
+            "status": "skipped_no_context"
+        }
+    ]
+}

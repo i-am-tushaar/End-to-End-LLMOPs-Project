@@ -59,7 +59,9 @@ Answer + Retrieved Context
 import json
 import re
 from typing import Any, Dict
+import logging
 
+logger = logging.getLogger(__name__)
 
 SUPPORTED = "SUPPORTED"
 UNSUPPORTED = "UNSUPPORTED"
@@ -104,33 +106,48 @@ def _extract_context_text(retrieved_context: Any) -> str:
 
 
 def _extract_json_response(llm_response: Any) -> Dict[str, Any]:
-    """Extract a JSON object from an LLM response."""
-    response_text = getattr(llm_response, "content", llm_response)
+    """Extract and parse a JSON object from an LLM response."""
 
-    if not isinstance(response_text, str):
-        raise ValueError("LLM response must contain text.")
+    content = getattr(llm_response, "content", llm_response)
 
-    cleaned_text = re.sub(
-        r"^```(?:json)?\s*|\s*```$",
-        "",
-        response_text.strip(),
-        flags=re.IGNORECASE,
-    ).strip()
+    # Step 1: Extract response text
+    if isinstance(content, list):
+        content = "\n".join(
+            item.get("text", "") if isinstance(item, dict)
+            else getattr(item, "text", "")
+            for item in content
+        )
 
+    if not isinstance(content, str) or not content.strip():
+        raise ValueError("LLM returned an empty or non-text response.")
+
+    # Step 2: Locate JSON
+    start = content.find("{")
+
+    if start == -1:
+        raise ValueError("No JSON object found in LLM response.")
+
+    json_text = content[start:]
+    decoder = json.JSONDecoder()
+
+    # Step 3: Parse JSON, repairing invalid backslash escapes if needed
     try:
-        result = json.loads(cleaned_text)
+        result, _ = decoder.raw_decode(json_text)
+
     except json.JSONDecodeError:
-        match = re.search(r"\{.*\}", cleaned_text, re.DOTALL)
+        repaired_text = re.sub(
+            r'\\(?!["\\/bfnrtu])',
+            r'\\\\',
+            json_text,
+        )
+        result, _ = decoder.raw_decode(repaired_text)
 
-        if not match:
-            raise ValueError("No valid JSON object found in LLM response.")
-
-        result = json.loads(match.group())
-
+    # Step 4: Validate structure
     if not isinstance(result, dict):
         raise ValueError("Evaluation response must be a JSON object.")
 
     return result
+
 
 
 def validate_hallucination_result(
@@ -266,12 +283,12 @@ Confidence must be a number between 0 and 1.
         return validate_hallucination_result(result)
 
     except Exception as exc:
+        logger.exception("Hallucination evaluation failed.")
+
         return {
             "status": EVALUATION_ERROR,
             "supported_claims": [],
             "unsupported_claims": [],
-            "explanation": (
-                f"Hallucination evaluation could not be completed: {exc}"
-            ),
+            "explanation": f"Hallucination evaluation failed: {exc}",
             "confidence": 0.0,
         }

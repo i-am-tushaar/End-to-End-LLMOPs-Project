@@ -146,7 +146,8 @@ def evaluate_context_with_llm(
     documents: List[Document],
     llm: Any,
 ) -> Dict[str, Any]:
-    """Use the configured LLM to evaluate context relevance and sufficiency."""
+    """Evaluate retrieved context relevance and sufficiency using the LLM."""
+
     context = "\n\n".join(doc.page_content for doc in documents)
 
     prompt = f"""
@@ -161,34 +162,64 @@ User question:
 Retrieved context:
 {context}
 
-Return exactly one JSON object:
+Return exactly one valid JSON object:
 {{"relevant": true, "sufficient": true, "reason": "short explanation"}}
 
 Use false when the context is not relevant or is insufficient.
 """
 
-    response = llm.invoke(prompt)
-    content = str(
-        response.content if hasattr(response, "content") else response
-    ).strip()
-
     try:
-        result = json.loads(content)
-        relevant = result["relevant"]
-        sufficient = result["sufficient"]
+        # Step 1: Invoke the LLM
+        response = llm.invoke(prompt)
+        content = response.content if hasattr(response, "content") else response
+
+        # Step 2: Extract text from the response
+        if isinstance(content, list):
+            content = "\n".join(
+                block.get("text", "") if isinstance(block, dict)
+                else getattr(block, "text", "")
+                for block in content
+            )
+
+        content = str(content or "").strip()
+
+        # Step 3: Extract and parse the JSON object
+        start = content.find("{")
+
+        if start == -1:
+            raise ValueError("No JSON object found in LLM response.")
+
+        result, _ = json.JSONDecoder().raw_decode(content[start:])
+
+        # Step 4: Validate the response structure
+        if not isinstance(result, dict):
+            raise ValueError("LLM response must be a JSON object.")
+
+        relevant = result.get("relevant")
+        sufficient = result.get("sufficient")
+        reason = result.get("reason", "")
 
         if not isinstance(relevant, bool) or not isinstance(sufficient, bool):
             raise ValueError("Expected boolean relevance and sufficiency values.")
 
+        if not isinstance(reason, str):
+            raise ValueError("Expected reason to be a string.")
+
+        # Step 5: Return validation result
         return {
             "passed": relevant and sufficient,
             "relevant": relevant,
             "sufficient": sufficient,
-            "reason": result.get("reason", ""),
+            "reason": reason,
         }
 
-    except (json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
-        raise ValueError(f"Invalid context evaluation response: {exc}") from exc
+    except Exception as exc:
+        return {
+            "passed": False,
+            "relevant": False,
+            "sufficient": False,
+            "reason": f"Context evaluation failed: {exc}",
+        }
 
 
 def check_context_quality(

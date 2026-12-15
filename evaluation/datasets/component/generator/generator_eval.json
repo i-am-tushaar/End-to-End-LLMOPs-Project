@@ -1,0 +1,162 @@
+
+{
+  "dataset_name": "Attention Is All You Need Generator Evaluation",
+  "version": "1.0",
+  "description": "Evaluates LLM answer generation quality using different question types and scenarios based on the Attention Is All You Need research paper. Tests factual correctness, faithfulness, answer relevancy, completeness, reasoning and technical understanding.",
+  "evaluation_level": "component",
+  "category": "generator",
+
+  "test_cases": [
+    {
+      "id": "generator_001",
+      "document": "attention_is_all_you_need.pdf",
+      "index_id": "attention_is_all_you_need",
+      "question_type": "conceptual",
+      "input": "Explain how the Transformer encoder processes an input sequence.",
+      "expected_output": "The Transformer encoder consists of six identical layers. Each layer contains a multi-head self-attention sublayer followed by a position-wise fully connected feed-forward network. Residual connections and layer normalization are applied around each sublayer.",
+      "expected_facts": [
+        "The encoder consists of six identical layers.",
+        "Each layer contains a multi-head self-attention sublayer.",
+        "Each layer contains a position-wise feed-forward network.",
+        "Residual connections and layer normalization are applied around the sublayers."
+      ]
+    },
+    {
+      "id": "generator_002",
+      "document": "attention_is_all_you_need.pdf",
+      "index_id": "attention_is_all_you_need",
+      "question_type": "reasoning",
+      "input": "Why does the Transformer need positional encodings when it already uses self-attention?",
+      "expected_output": "Self-attention alone does not provide information about the order of tokens in a sequence. The Transformer therefore adds positional encodings to token embeddings to provide information about token positions because it does not use recurrence or convolution.",
+      "expected_facts": [
+        "Self-attention alone does not represent token order.",
+        "Positional encodings provide information about token positions.",
+        "Positional encodings are added to token embeddings.",
+        "The Transformer does not use recurrence or convolution."
+      ]
+    },
+    {
+      "id": "generator_003",
+      "document": "attention_is_all_you_need.pdf",
+      "index_id": "attention_is_all_you_need",
+      "question_type": "comparison",
+      "input": "How is Scaled Dot-Product Attention different from Additive Attention?",
+      "expected_output": "Scaled Dot-Product Attention calculates compatibility using the dot product of queries and keys, followed by scaling and softmax. Additive Attention calculates compatibility using a feed-forward network with a single hidden layer. Dot-product attention is faster and more space-efficient in practice because it can use optimized matrix multiplication.",
+      "expected_facts": [
+        "Scaled Dot-Product Attention uses query-key dot products.",
+        "Dot products are scaled by the square root of the key dimension.",
+        "Additive Attention uses a feed-forward network with a single hidden layer.",
+        "Dot-product attention is faster and more space-efficient in practice."
+      ]
+    },
+    {
+      "id": "generator_004",
+      "document": "attention_is_all_you_need.pdf",
+      "index_id": "attention_is_all_you_need",
+      "question_type": "numerical",
+      "input": "What are the model dimensions and feed-forward network dimensions of the Transformer base model?",
+      "expected_output": "The Transformer base model uses a model dimension of 512 and a feed-forward network inner dimension of 2048.",
+      "expected_facts": [
+        "The base model dimension is 512.",
+        "The feed-forward network inner dimension is 2048."
+      ]
+    },
+    {
+      "id": "generator_005",
+      "document": "attention_is_all_you_need.pdf",
+      "index_id": "attention_is_all_you_need",
+      "question_type": "multi_fact",
+      "input": "Describe the three ways multi-head attention is used in the Transformer architecture.",
+      "expected_output": "Multi-head attention is used in three ways: encoder self-attention, decoder self-attention and encoder-decoder attention. Encoder self-attention allows each position to attend to other positions in the input sequence. Decoder self-attention attends to earlier output positions using masking. Encoder-decoder attention allows decoder positions to attend to the output of the encoder.",
+      "expected_facts": [
+        "Encoder self-attention is used in the encoder.",
+        "Decoder self-attention is used in the decoder.",
+        "Encoder-decoder attention is the third use.",
+        "Encoder-decoder attention uses queries from the decoder and keys and values from the encoder output."
+      ]
+    },
+    {
+      "id": "generator_006",
+      "document": "attention_is_all_you_need.pdf",
+      "index_id": "attention_is_all_you_need",
+      "question_type": "technical",
+      "input": "Explain the sinusoidal positional encoding method and its purpose in the Transformer.",
+      "expected_output": "The Transformer uses sine and cosine functions of different frequencies to generate positional encodings. These encodings are added to token embeddings to provide information about token positions. Different dimensions use different frequencies, allowing the model to represent sequence positions.",
+      "expected_facts": [
+        "Positional encodings use sine and cosine functions.",
+        "Different dimensions use different frequencies.",
+        "Positional encodings are added to token embeddings.",
+        "They provide information about token positions."
+      ]
+    },
+    {
+      "id": "generator_007",
+      "document": "attention_is_all_you_need.pdf",
+      "index_id": "attention_is_all_you_need",
+      "question_type": "application",
+      "input": "A decoder is generating a sentence one token at a time. How does masked self-attention prevent it from using future tokens?",
+      "expected_output": "Masked self-attention prevents each decoder position from attending to subsequent positions. It masks illegal connections by setting their attention scores to negative infinity before softmax. This ensures that predictions depend only on previously available output positions and preserves autoregressive generation.",
+      "expected_facts": [
+        "Masking prevents attention to subsequent positions.",
+        "Illegal attention connections are set to negative infinity before softmax.",
+        "Predictions depend only on previously available output positions.",
+        "Masking preserves the autoregressive property."
+      ]
+    },
+    {
+      "id": "generator_008",
+      "document": "attention_is_all_you_need.pdf",
+      "index_id": "attention_is_all_you_need",
+      "question_type": "explanation",
+      "input": "What is the purpose of residual connections and layer normalization in Transformer layers?",
+      "expected_output": "Residual connections add the input of a sublayer to its output, while layer normalization is applied after this addition. In the Transformer, each sublayer uses the structure LayerNorm(x + Sublayer(x)).",
+      "expected_facts": [
+        "Residual connections add the sublayer input to its output.",
+        "Layer normalization is applied after the residual addition.",
+        "The structure is LayerNorm(x + Sublayer(x))."
+      ]
+    },
+    {
+      "id": "generator_009",
+      "document": "attention_is_all_you_need.pdf",
+      "index_id": "attention_is_all_you_need",
+      "question_type": "summarization",
+      "input": "Summarize the main findings of the Transformer model on the WMT 2014 machine translation tasks.",
+      "expected_output": "The Transformer achieved 28.4 BLEU on the WMT 2014 English-to-German translation task and 41.0 BLEU on the English-to-French translation task using the big model. The paper reported state-of-the-art translation performance with lower training costs than competing models.",
+      "expected_facts": [
+        "The English-to-German BLEU score was 28.4.",
+        "The English-to-French BLEU score was 41.0 for the big model.",
+        "The results were reported for WMT 2014.",
+        "The Transformer achieved strong translation performance with lower training costs."
+      ]
+    },
+    {
+      "id": "generator_010",
+      "document": "attention_is_all_you_need.pdf",
+      "index_id": "attention_is_all_you_need",
+      "question_type": "technical_reasoning",
+      "input": "Why is multi-head attention useful compared with using a single attention head?",
+      "expected_output": "Multi-head attention allows the Transformer to jointly attend to information from different representation subspaces at different positions. A single attention head has limitations because averaging attention-weighted positions can reduce the effective resolution of the representation.",
+      "expected_facts": [
+        "Multi-head attention attends to different representation subspaces.",
+        "It captures information from different positions.",
+        "It uses multiple attention heads in parallel.",
+        "A single attention head has limitations due to averaging."
+      ]
+    }
+  ],
+
+  "workflow": [
+    "Load the generator evaluation dataset.",
+    "Load the corresponding FAISS index and retrieval pipeline.",
+    "Retrieve relevant document chunks for each question.",
+    "Pass the question and retrieved context to the LLM generator.",
+    "Capture the actual generated answer.",
+    "Compare the generated answer with the expected output and retrieved context.",
+    "Evaluate faithfulness, answer relevancy, correctness and completeness using DeepEval metrics.",
+    "Use the Groq LLM judge for LLM-based evaluation.",
+    "Aggregate evaluation scores and generate the generator evaluation report."
+  ],
+
+  "flowchart": "Load Dataset -> Load FAISS Index -> Retrieve Context -> Generate Answer -> Compare with Expected Output -> Evaluate Using DeepEval and Groq Judge -> Aggregate Metrics -> Generate Report"
+}

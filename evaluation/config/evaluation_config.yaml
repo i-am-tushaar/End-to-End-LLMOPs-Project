@@ -48,8 +48,10 @@ thresholds:
       contextual_recall: 0.7
 
     generator:
-      faithfulness: null
-      answer_relevancy: null
+      faithfulness: 0.7
+      answer_relevancy: 0.7
+      correctness: 0.7
+      completeness: 0.7
 
   pipeline:
     contextual_relevancy: null
@@ -59,8 +61,8 @@ thresholds:
 
 # 5. DIRECTORY PATHS
 paths:
-  documents: "evaluation/test_documents"
-  indexes: "evaluation/test_indexes"
+  documents: "evaluation/fixtures/test_documents"
+  indexes: "evaluation/fixtures/test_indexes"
   datasets: "evaluation/datasets"
   reports: "evaluation/reports"
 
@@ -68,8 +70,8 @@ paths:
 # 6. DATASET PATHS
 datasets:
   component:
-    retriever: "evaluation/datasets/component/retriever_eval.json"
-    generator: "evaluation/datasets/component/generator_eval.json"
+    retriever: "evaluation/datasets/component/retriever/retriever_eval.json"
+    generator: "evaluation/datasets/component/generator/generator_eval.json"
 
   pipeline:
     rag_triad: "evaluation/datasets/pipeline/rag_triad_eval.json"

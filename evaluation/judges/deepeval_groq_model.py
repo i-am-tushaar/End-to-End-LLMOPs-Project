@@ -142,13 +142,16 @@ class DeepEvalGroqModel(DeepEvalBaseLLM):
             except json.JSONDecodeError as error:
                 last_error = error
 
-        if data is None:
-            if last_error:
-                raise ValueError(
-                    f"Invalid JSON response: {last_error}"
-                ) from last_error
 
-            raise ValueError("No valid JSON object found in Groq response.")
+        if data is None:
+            preview = content[:1000].replace("\n", " ")
+
+            raise ValueError(
+                f"No valid JSON object found in Groq response. "
+                f"Schema: {schema.__name__}. "
+                f"Response preview: {preview!r}"
+            )
+
 
         # Validate using Pydantic v2 or v1.
         if hasattr(schema, "model_validate"):

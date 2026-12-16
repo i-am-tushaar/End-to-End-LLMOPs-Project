@@ -104,13 +104,12 @@ def _extract_context_text(retrieved_context: Any) -> str:
 
     return str(retrieved_context).strip()
 
-
 def _extract_json_response(llm_response: Any) -> Dict[str, Any]:
     """Extract and parse a JSON object from an LLM response."""
 
+    # Step 1: Extract response content.
     content = getattr(llm_response, "content", llm_response)
 
-    # Step 1: Extract response text
     if isinstance(content, list):
         content = "\n".join(
             item.get("text", "") if isinstance(item, dict)
@@ -119,35 +118,42 @@ def _extract_json_response(llm_response: Any) -> Dict[str, Any]:
         )
 
     if not isinstance(content, str) or not content.strip():
-        raise ValueError("LLM returned an empty or non-text response.")
+        raise ValueError("LLM response must contain text.")
 
-    # Step 2: Locate JSON
-    start = content.find("{")
+    content = content.strip()
 
-    if start == -1:
-        raise ValueError("No JSON object found in LLM response.")
+    # Step 2: Remove Markdown JSON code fences.
+    content = re.sub(r"^```(?:json)?\s*", "", content, flags=re.IGNORECASE)
+    content = re.sub(r"\s*```$", "", content)
 
-    json_text = content[start:]
-    decoder = json.JSONDecoder()
+    # Step 3: Locate the JSON object or array.
+    object_start = content.find("{")
+    array_start = content.find("[")
 
-    # Step 3: Parse JSON, repairing invalid backslash escapes if needed
+    if array_start != -1 and (
+        object_start == -1 or array_start < object_start
+    ):
+        try:
+            parsed = json.loads(content[array_start:])
+        except json.JSONDecodeError:
+            raise ValueError("No valid JSON object found.")
+
+        if isinstance(parsed, list):
+            raise ValueError("LLM response must be a JSON object.")
+
+    if object_start == -1:
+        raise ValueError("No valid JSON object found.")
+
+    # Step 4: Parse the JSON object.
     try:
-        result, _ = decoder.raw_decode(json_text)
+        result, _ = json.JSONDecoder().raw_decode(content[object_start:])
+    except json.JSONDecodeError as error:
+        raise ValueError("No valid JSON object found.") from error
 
-    except json.JSONDecodeError:
-        repaired_text = re.sub(
-            r'\\(?!["\\/bfnrtu])',
-            r'\\\\',
-            json_text,
-        )
-        result, _ = decoder.raw_decode(repaired_text)
-
-    # Step 4: Validate structure
     if not isinstance(result, dict):
-        raise ValueError("Evaluation response must be a JSON object.")
+        raise ValueError("LLM response must be a JSON object.")
 
     return result
-
 
 
 def validate_hallucination_result(
@@ -232,6 +238,7 @@ def check_hallucination(
             "confidence": 1.0,
         }
 
+
     prompt = f"""
 You are an evidence-based hallucination evaluator for a RAG application.
 
@@ -261,13 +268,21 @@ GENERATED ANSWER:
 {answer}
 </answer>
 
-Return ONLY a valid JSON object:
+OUTPUT REQUIREMENTS:
+1. Return exactly one valid JSON object.
+2. Do not use Markdown code fences.
+3. Keep the explanation within 2 sentences.
+4. Keep each claim concise.
+5. Do not include unnecessary details.
+6. Do not truncate the JSON response.
+
+Required schema:
 
 {{
     "status": "SUPPORTED",
-    "supported_claims": ["Claim supported by evidence"],
-    "unsupported_claims": ["Claim without supporting evidence"],
-    "explanation": "Brief explanation of the evaluation.",
+    "supported_claims": [],
+    "unsupported_claims": [],
+    "explanation": "Brief evidence-based explanation.",
     "confidence": 0.95
 }}
 
@@ -292,3 +307,4 @@ Confidence must be a number between 0 and 1.
             "explanation": f"Hallucination evaluation failed: {exc}",
             "confidence": 0.0,
         }
+

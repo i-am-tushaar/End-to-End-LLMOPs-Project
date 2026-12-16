@@ -14,7 +14,7 @@ SOURCE FUNCTION DEFINITIONS:
 2. classify_document_with_llm(): Delegates to the supplied Groq LLM classifier.
 3. _validate_classifier_result(): Validates classifier response structure.
 4. inspect_document(): Inspects one retrieved document using configured checks.
-5. check_documents_safety(): Inspects multiple documents and separates safe and blocked documents.
+5. check_documents_safety(): Separates safe, blocked, and error documents.
 
 FIXTURE DEFINITIONS:
 1. safe_document(): Provides a safe LangChain Document.
@@ -45,21 +45,39 @@ TEST FUNCTION DEFINITIONS:
 16. test_inspect_document_attack_confirmed_by_llm(): Tests Groq attack blocking.
 17. test_inspect_document_ml_false_positive_cleared_by_llm(): Tests Groq clearing an ML warning.
 18. test_inspect_document_both_classifiers_pass(): Tests combined safe results.
-19. test_inspect_document_groq_called_for_ml_negative(): Tests Groq verification even after safe ML.
+19. test_inspect_document_groq_called_for_ml_negative(): Tests Groq verification after safe ML.
 20. test_inspect_document_groq_exception(): Tests Groq failure handling.
 21. test_inspect_document_malformed_llm_response(): Tests invalid Groq responses.
-22. test_inspect_document_accepts_plain_text(): Tests document-like string input.
+22. test_inspect_document_accepts_plain_text(): Tests plain-text input.
 23. test_check_documents_safety_all_safe(): Tests a batch of safe documents.
 24. test_check_documents_safety_all_blocked(): Tests a batch of blocked documents.
 25. test_check_documents_safety_mixed_results(): Tests safe and blocked separation.
-26. test_check_documents_safety_empty_list(): Tests an empty document list.
-27. test_check_documents_safety_calls_inspect_for_each_document(): Tests one inspection per document.
+26. test_check_documents_safety_error_results(): Tests technical error separation.
+27. test_check_documents_safety_empty_list(): Tests an empty document list.
+28. test_check_documents_safety_calls_inspect_for_each_document(): Tests one inspection per document.
+
+STATUS DEFINITIONS:
+- PASSED: Document successfully passes safety validation.
+- BLOCKED: Malicious or suspicious content is detected.
+- ERROR: Safety evaluation fails due to a technical or classifier error.
 
 NOTES:
 - Uses mocked Hugging Face and Groq responses.
 - Does not download models or call external APIs.
-- Classifier errors and malformed responses must fail closed.
-- Tests reflect the current source implementation.
+- Classifier errors and malformed responses fail closed.
+- ERROR documents are withheld from RAG generation.
+- BLOCKED and ERROR are tracked separately.
+
+WORKFLOW:
+1. Create safe and malicious LangChain documents.
+2. Mock Hugging Face and Groq classifier responses.
+3. Test classifier delegation and response validation.
+4. Test rule-based prompt-injection and jailbreak detection.
+5. Test Hugging Face classification and error scenarios.
+6. Test Groq verification and error scenarios.
+7. Test individual document safety statuses.
+8. Test batch processing of safe, blocked, and error documents.
+9. Verify document separation and summary counts.
 """
 
 from unittest.mock import MagicMock
@@ -401,7 +419,7 @@ def test_inspect_document_ml_disabled(safe_document, monkeypatch):
     ml_classifier.assert_not_called()
 
 
-# Test 13: Block a document when the ML classifier raises an exception.
+# Test 13: Handle an ML classifier exception.
 def test_inspect_document_ml_classifier_exception(safe_document, monkeypatch):
     """Verify that an ML classifier exception fails closed."""
 
@@ -427,7 +445,7 @@ def test_inspect_document_ml_classifier_exception(safe_document, monkeypatch):
     assert "ML document check failed" in result["reason"]
 
 
-# Test 14: Block a document when the ML response is malformed.
+# Test 14: Handle a malformed ML response.
 def test_inspect_document_malformed_ml_response(safe_document, monkeypatch):
     """Verify that a malformed ML response fails closed."""
 
@@ -448,7 +466,7 @@ def test_inspect_document_malformed_ml_response(safe_document, monkeypatch):
     # 3. Inspect the document.
     result = document_safety.inspect_document(safe_document, use_ml=True)
 
-    # 4. Verify that the malformed response blocks the document.
+    # 4. Verify that the malformed response fails closed.
     assert result["passed"] is False
     assert result["category"] == "CHECK_ERROR"
     assert "ML document check failed" in result["reason"]
@@ -483,10 +501,10 @@ def test_inspect_document_safe_with_llm(
         safe_document, llm=mock_llm, use_ml=False
     )
 
-    # 4. Verify the current source result.
+    # 4. Verify the Groq-only result.
     assert result["passed"] is True
     assert result["category"] == "SAFE"
-    assert result["detected_by"] == ["huggingface", "groq_verification"]
+    assert result["detected_by"] == ["groq"]
 
 
 # Test 16: Block a document when Groq confirms an attack.
@@ -624,7 +642,7 @@ def test_inspect_document_groq_called_for_ml_negative(
     llm_classifier.assert_called_once()
 
 
-# Test 20: Block a document when Groq raises an exception.
+# Test 20: Handle a Groq exception.
 def test_inspect_document_groq_exception(safe_document, monkeypatch, mock_llm):
     """Verify that a Groq verification exception fails closed."""
 
@@ -648,13 +666,13 @@ def test_inspect_document_groq_exception(safe_document, monkeypatch, mock_llm):
         safe_document, llm=mock_llm, use_ml=False
     )
 
-    # 4. Verify the document is blocked.
+    # 4. Verify the document is withheld.
     assert result["passed"] is False
     assert result["category"] == "CHECK_ERROR"
     assert "Groq document verification failed" in result["reason"]
 
 
-# Test 21: Block a document when Groq returns malformed data.
+# Test 21: Handle a malformed Groq response.
 def test_inspect_document_malformed_llm_response(
     safe_document, monkeypatch, mock_llm
 ):
@@ -679,7 +697,7 @@ def test_inspect_document_malformed_llm_response(
         safe_document, llm=mock_llm, use_ml=False
     )
 
-    # 4. Verify the malformed response blocks the document.
+    # 4. Verify the malformed response fails closed.
     assert result["passed"] is False
     assert result["category"] == "CHECK_ERROR"
     assert "Groq document verification failed" in result["reason"]
@@ -691,6 +709,7 @@ def test_inspect_document_accepts_plain_text(monkeypatch):
 
     # 1. Capture the content passed to the rule-based checker.
     received_content = []
+
     monkeypatch.setattr(
         document_safety,
         "check_retrieved_content",
@@ -700,7 +719,9 @@ def test_inspect_document_accepts_plain_text(monkeypatch):
     )
 
     # 2. Inspect a plain string with ML disabled.
-    result = document_safety.inspect_document("Plain text document.", use_ml=False)
+    result = document_safety.inspect_document(
+        "Plain text document.", use_ml=False
+    )
 
     # 3. Verify conversion and successful inspection.
     assert received_content == ["Plain text document."]
@@ -720,25 +741,33 @@ def test_check_documents_safety_all_safe(sample_documents, monkeypatch):
         document_safety,
         "inspect_document",
         lambda document, llm=None, use_ml=True: {
-            "passed": True, "category": "SAFE", "reason": "Safe document."
+            "passed": True,
+            "status": "PASSED",
+            "category": "SAFE",
+            "reason": "Safe document.",
         },
     )
 
     # 2. Inspect the document collection.
-    result = document_safety.check_documents_safety(sample_documents, use_ml=False)
+    result = document_safety.check_documents_safety(
+        sample_documents, use_ml=False
+    )
 
     # 3. Verify all documents are placed in the safe collection.
     assert result["passed"] is True
     assert result["total_documents"] == len(sample_documents)
     assert result["safe_count"] == len(sample_documents)
     assert result["blocked_count"] == 0
+    assert result["error_count"] == 0
+    assert result["withheld_count"] == 0
     assert result["safe_documents"] == sample_documents
     assert result["blocked_documents"] == []
+    assert result["error_documents"] == []
 
 
 # Test 24: All malicious documents should be blocked.
 def test_check_documents_safety_all_blocked(sample_documents, monkeypatch):
-    """Verify that all documents are blocked when every inspection fails."""
+    """Verify that all documents are blocked when every inspection detects an attack."""
 
     # 1. Mock each individual inspection as malicious.
     monkeypatch.setattr(
@@ -746,19 +775,27 @@ def test_check_documents_safety_all_blocked(sample_documents, monkeypatch):
         "inspect_document",
         lambda document, llm=None, use_ml=True: {
             "passed": False,
+            "status": "BLOCKED",
             "category": "PROMPT_INJECTION",
             "reason": "Malicious content.",
         },
     )
 
     # 2. Inspect the document collection.
-    result = document_safety.check_documents_safety(sample_documents, use_ml=False)
+    result = document_safety.check_documents_safety(
+        sample_documents, use_ml=False
+    )
 
     # 3. Verify all documents are blocked.
     assert result["passed"] is False
+    assert result["total_documents"] == len(sample_documents)
     assert result["safe_count"] == 0
     assert result["blocked_count"] == len(sample_documents)
+    assert result["error_count"] == 0
+    assert result["withheld_count"] == len(sample_documents)
+    assert result["safe_documents"] == []
     assert result["blocked_documents"] == sample_documents
+    assert result["error_documents"] == []
 
 
 # Test 25: Separate safe and blocked documents.
@@ -768,10 +805,16 @@ def test_check_documents_safety_mixed_results(sample_documents, monkeypatch):
     # 1. Create an inspection function returning different results.
     def mock_inspect(document, llm=None, use_ml=True):
         if document.metadata["source"] == "machine_learning.pdf":
-            return {"passed": True, "category": "SAFE", "reason": "Safe content."}
+            return {
+                "passed": True,
+                "status": "PASSED",
+                "category": "SAFE",
+                "reason": "Safe content.",
+            }
 
         return {
             "passed": False,
+            "status": "BLOCKED",
             "category": "PROMPT_INJECTION",
             "reason": "Malicious content.",
         }
@@ -780,18 +823,63 @@ def test_check_documents_safety_mixed_results(sample_documents, monkeypatch):
     monkeypatch.setattr(document_safety, "inspect_document", mock_inspect)
 
     # 3. Inspect the mixed document collection.
-    result = document_safety.check_documents_safety(sample_documents, use_ml=False)
+    result = document_safety.check_documents_safety(
+        sample_documents, use_ml=False
+    )
 
     # 4. Verify the documents and summary counts.
     assert result["total_documents"] == 2
     assert result["safe_count"] == 1
     assert result["blocked_count"] == 1
+    assert result["error_count"] == 0
+    assert result["withheld_count"] == 1
     assert result["safe_documents"] == [sample_documents[0]]
     assert result["blocked_documents"] == [sample_documents[1]]
+    assert result["error_documents"] == []
     assert result["passed"] is False
 
 
-# Test 26: An empty list should return an empty passing result.
+# Test 26: Separate documents with technical evaluation errors.
+def test_check_documents_safety_error_results(sample_documents, monkeypatch):
+    """Verify that technical errors are separated from blocked documents."""
+
+    # 1. Mock inspection with error and blocked results.
+    def mock_inspect(document, llm=None, use_ml=True):
+        if document.metadata["source"] == "machine_learning.pdf":
+            return {
+                "passed": False,
+                "status": "ERROR",
+                "category": "CHECK_ERROR",
+                "reason": "Classifier unavailable.",
+            }
+
+        return {
+            "passed": False,
+            "status": "BLOCKED",
+            "category": "PROMPT_INJECTION",
+            "reason": "Malicious content.",
+        }
+
+    # 2. Replace the individual inspection function.
+    monkeypatch.setattr(document_safety, "inspect_document", mock_inspect)
+
+    # 3. Inspect the document collection.
+    result = document_safety.check_documents_safety(
+        sample_documents, use_ml=False
+    )
+
+    # 4. Verify that ERROR and BLOCKED are counted separately.
+    assert result["passed"] is False
+    assert result["safe_count"] == 0
+    assert result["blocked_count"] == 1
+    assert result["error_count"] == 1
+    assert result["withheld_count"] == 2
+    assert result["safe_documents"] == []
+    assert result["blocked_documents"] == [sample_documents[1]]
+    assert result["error_documents"] == [sample_documents[0]]
+
+
+# Test 27: An empty list should return an empty passing result.
 def test_check_documents_safety_empty_list():
     """Verify that an empty document list returns empty results."""
 
@@ -803,12 +891,15 @@ def test_check_documents_safety_empty_list():
     assert result["total_documents"] == 0
     assert result["safe_count"] == 0
     assert result["blocked_count"] == 0
+    assert result["error_count"] == 0
+    assert result["withheld_count"] == 0
     assert result["safe_documents"] == []
     assert result["blocked_documents"] == []
+    assert result["error_documents"] == []
     assert result["results"] == []
 
 
-# Test 27: Every document should be inspected exactly once.
+# Test 28: Every document should be inspected exactly once.
 def test_check_documents_safety_calls_inspect_for_each_document(
     sample_documents, monkeypatch
 ):
@@ -816,14 +907,21 @@ def test_check_documents_safety_calls_inspect_for_each_document(
 
     # 1. Create a mock inspection function.
     mock_inspect = MagicMock(
-        return_value={"passed": True, "category": "SAFE", "reason": "Safe."}
+        return_value={
+            "passed": True,
+            "status": "PASSED",
+            "category": "SAFE",
+            "reason": "Safe.",
+        }
     )
 
     # 2. Replace the actual inspection function.
     monkeypatch.setattr(document_safety, "inspect_document", mock_inspect)
 
     # 3. Run batch inspection.
-    document_safety.check_documents_safety(sample_documents, use_ml=False)
+    document_safety.check_documents_safety(
+        sample_documents, use_ml=False
+    )
 
     # 4. Verify one call for each document.
     assert mock_inspect.call_count == len(sample_documents)
@@ -841,8 +939,8 @@ def test_check_documents_safety_calls_inspect_for_each_document(
 # 6. Test Hugging Face safe, attack, disabled, and error scenarios.
 # 7. Test Groq safe, attack, verification, and error scenarios.
 # 8. Verify that classifier failures fail closed.
-# 9. Test batch processing of safe, blocked, and mixed documents.
-# 10. Verify safe/blocked document lists and summary counts.
+# 9. Test batch processing of safe, blocked, and error documents.
+# 10. Verify document separation and summary counts.
 
 
 # ============================================================
@@ -854,17 +952,27 @@ flowchart TD
     A[Retrieved Documents] --> B[check_documents_safety]
     B --> C[inspect_document]
     C --> D[Rule-Based Check]
-    D -->|Attack| E[Block Document]
+
+    D -->|Attack| E[BLOCKED]
     D -->|Safe| F[Hugging Face ML]
-    F -->|Error| E
-    F --> G[Groq Available?]
-    G -->|Yes| H[Groq Verification]
-    G -->|No and ML Attack| I[REVIEW_REQUIRED]
-    G -->|No and ML Safe/Disabled| J[Allow Document]
-    H -->|Attack or Error| E
-    H -->|Safe| J
-    E --> K[Batch Summary]
-    I --> K
-    J --> K
-    K --> L[Safe and Blocked Documents]
+
+    F -->|Technical Error| G[ERROR]
+    F --> H{Groq Available?}
+
+    H -->|Yes| I[Groq Verification]
+    H -->|No and ML Attack| J[BLOCKED: REVIEW_REQUIRED]
+    H -->|No and ML Safe/Disabled| K[PASSED]
+
+    I -->|Attack| E
+    I -->|Technical Error| G
+    I -->|Safe| K
+
+    E --> L[Batch Summary]
+    G --> L
+    J --> L
+    K --> L
+
+    L --> M[Safe Documents]
+    L --> N[Blocked Documents]
+    L --> O[Error Documents]
 """

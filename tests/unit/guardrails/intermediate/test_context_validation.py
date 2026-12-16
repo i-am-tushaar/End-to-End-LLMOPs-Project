@@ -1,74 +1,80 @@
-
 """
-MODULE: Unit Tests for Context Validation
+Module: context_validation.py
 
-PURPOSE:
-Test whether retrieved documents contain relevant and sufficient
-context to answer the user's query.
+Purpose:
+    Validate whether retrieved documents contain relevant and sufficient
+    context to answer the user's query.
 
-SOURCE MODULE:
-multi_doc_chat.guardrails.intermediate.context_validation
+Detection Approach:
+    1. Rule-based: Checks missing documents and minimum content length.
+    2. ML-based: Uses embedding-based cosine similarity to measure
+       semantic relevance between the query and retrieved documents.
+    3. LLM-based: Uses the configured Groq LLM to evaluate context
+       relevance and sufficiency.
 
-SOURCE FUNCTION DEFINITIONS:
-1. validate_context(): Checks document availability and minimum content length.
-2. calculate_context_relevance(): Measures query-document cosine similarity.
-3. evaluate_context_with_llm(): Evaluates context relevance and sufficiency using an LLM.
-4. check_context_quality(): Combines basic, similarity, and optional LLM checks.
+Function Definitions:
+    - validate_context(): Checks document availability and minimum
+      content length.
+    - calculate_context_relevance(): Measures query-document similarity
+      using embedding-based cosine similarity.
+    - evaluate_context_with_llm(): Evaluates context relevance and
+      sufficiency using the configured LLM.
+    - check_context_quality(): Combines basic, similarity, and LLM-based
+      context validation checks.
 
-FIXTURE DEFINITIONS:
-1. sample_documents(): Provides valid LangChain Document objects.
-2. mock_embeddings(): Simulates query and document embeddings.
-3. mock_llm(): Simulates LLM JSON responses.
+Workflow:
+    1. Receive the user query and retrieved documents.
+    2. Validate document availability and minimum content length.
+    3. Calculate embedding similarity if embeddings are provided.
+    4. Evaluate relevance and sufficiency if an LLM is provided.
+    5. Determine the final context validation status.
+    6. Return the validation result with its status and reason.
 
-TEST FUNCTION DEFINITIONS:
+Status Definitions:
+    - PASSED: Retrieved context is relevant and sufficient.
+    - REJECTED: Context is missing, irrelevant, or insufficient.
+    - ERROR: Context evaluation failed because of an LLM, embedding,
+      response parsing, or other technical error.
 
-Basic validation:
-1. test_validate_context_with_valid_documents(): Tests valid documents.
-2. test_validate_context_with_no_documents(): Tests an empty document list.
-3. test_validate_context_with_empty_content(): Tests empty document content.
-4. test_validate_context_with_whitespace_content(): Tests whitespace-only content.
-5. test_validate_context_below_minimum_length(): Tests short document content.
-6. test_validate_context_exact_minimum_length(): Tests the exact content-length boundary.
-7. test_validate_context_minimum_document_count(): Tests minimum document count.
-8. test_validate_context_custom_minimums(): Tests custom validation settings.
-9. test_validate_context_filters_invalid_objects(): Tests non-Document objects.
-10. test_validate_context_returns_valid_documents(): Tests returned valid documents.
+Important Notes:
+    - Reuses the embeddings and LLM passed by the caller.
+    - LLM evaluation determines the final result when an LLM is provided.
+    - Similarity is used as the fallback decision when no LLM is provided.
+    - Similarity is diagnostic when both embeddings and an LLM are provided.
+    - LLM and embedding errors are reported as ERROR, not REJECTED.
+    - Failed validation and evaluation errors both prevent context
+      from proceeding to answer generation.
+    - Does not independently classify documents as malicious.
+    - No additional LLM or embedding model instances are created.
 
-Embedding relevance:
-11. test_relevance_above_threshold(): Tests high cosine similarity.
-12. test_relevance_below_threshold(): Tests low cosine similarity.
-13. test_relevance_exact_threshold(): Tests threshold equality.
-14. test_relevance_empty_query(): Tests an empty query.
-15. test_relevance_empty_documents(): Tests an empty document list.
-16. test_relevance_zero_vector(): Tests zero-vector handling.
-17. test_relevance_uses_best_document(): Tests maximum document similarity.
+Pipeline Position:
+    After document safety validation and before answer generation.
 
-LLM evaluation:
-18. test_llm_relevant_and_sufficient(): Tests successful LLM evaluation.
-19. test_llm_irrelevant_context(): Tests irrelevant context.
-20. test_llm_insufficient_context(): Tests insufficient context.
-21. test_llm_missing_required_field(): Tests missing JSON fields.
-22. test_llm_invalid_boolean_values(): Tests invalid boolean types.
-23. test_llm_invalid_json(): Tests malformed JSON.
-24. test_llm_default_reason(): Tests the default reason.
-25. test_llm_prompt_content(): Tests query and context in the prompt.
-
-Combined quality checks:
-26. test_quality_basic_validation_failure(): Tests early rejection.
-27. test_quality_basic_check_only(): Tests basic validation only.
-28. test_quality_similarity_passes(): Tests successful similarity validation.
-29. test_quality_similarity_fails(): Tests failed similarity validation.
-30. test_quality_llm_passes(): Tests successful LLM validation.
-31. test_quality_llm_fails(): Tests failed LLM validation.
-32. test_quality_all_checks_pass(): Tests all checks together.
-33. test_quality_llm_overrides_failed_similarity(): Tests LLM priority.
-34. test_quality_llm_failure_overrides_similarity(): Tests LLM failure priority.
-
-NOTES:
-- Uses mocked embeddings and LLM responses.
-- Does not call Groq or download embedding models.
-- LLM evaluation determines the final result when an LLM is provided.
-- Similarity determines the result only when no LLM is provided.
+Flow:
+    User Query + Retrieved Documents
+                  |
+                  v
+           Basic Validation
+                  |
+             +----+----+
+             |         |
+           Failed    Passed
+             |         |
+          REJECTED  Embedding Check
+                       |
+                  LLM Provided?
+                   /       \
+                 Yes        No
+                  |          |
+              LLM Check   Similarity
+                  |        Result
+                  +----+-----+
+                       |
+                 Final Status
+                       |
+              +--------+--------+
+              |        |        |
+            PASSED  REJECTED   ERROR
 """
 
 import json
@@ -530,53 +536,55 @@ def test_llm_insufficient_context(sample_documents, mock_llm):
     assert result["relevant"] is True
     assert result["sufficient"] is False
 
-
-# Test 21: Missing required fields should raise ValueError.
+# Test 21: Missing required fields should return ERROR.
 def test_llm_missing_required_field(sample_documents, mock_llm):
-    """Verify that missing JSON fields raise the expected ValueError."""
+    """Verify that missing JSON fields return an evaluation error."""
 
-    # 1. Configure a response missing the sufficient field.
     mock_llm.invoke.return_value.content = json.dumps({
         "relevant": True,
         "reason": "Missing sufficiency.",
     })
 
-    # 2. Verify invalid response handling.
-    with pytest.raises(ValueError, match="Invalid context evaluation response"):
-        context_validation.evaluate_context_with_llm(
-            "Explain machine learning", sample_documents, mock_llm
-        )
+    result = context_validation.evaluate_context_with_llm(
+        "Explain machine learning", sample_documents, mock_llm
+    )
+
+    assert result["passed"] is False
+    assert result["status"] == "ERROR"
+    assert "Expected boolean" in result["reason"]
 
 
-# Test 22: Non-boolean values should raise ValueError.
+# Test 22: Non-boolean values should return ERROR.
 def test_llm_invalid_boolean_values(sample_documents, mock_llm):
-    """Verify that relevance and sufficiency must be boolean values."""
+    """Verify that invalid Boolean values return an evaluation error."""
 
-    # 1. Configure a string instead of a boolean.
     mock_llm.invoke.return_value.content = json.dumps({
         "relevant": "true",
         "sufficient": True,
     })
 
-    # 2. Verify the invalid boolean response is rejected.
-    with pytest.raises(ValueError, match="Expected boolean"):
-        context_validation.evaluate_context_with_llm(
-            "Explain machine learning", sample_documents, mock_llm
-        )
+    result = context_validation.evaluate_context_with_llm(
+        "Explain machine learning", sample_documents, mock_llm
+    )
+
+    assert result["passed"] is False
+    assert result["status"] == "ERROR"
+    assert "Expected boolean" in result["reason"]
 
 
-# Test 23: Malformed JSON should raise ValueError.
+# Test 23: Malformed JSON should return ERROR.
 def test_llm_invalid_json(sample_documents, mock_llm):
-    """Verify that malformed JSON from the LLM is rejected."""
+    """Verify that malformed JSON returns an evaluation error."""
 
-    # 1. Configure an invalid JSON response.
     mock_llm.invoke.return_value.content = "This is not valid JSON."
 
-    # 2. Verify JSON parsing failure is wrapped in ValueError.
-    with pytest.raises(ValueError, match="Invalid context evaluation response"):
-        context_validation.evaluate_context_with_llm(
-            "Explain machine learning", sample_documents, mock_llm
-        )
+    result = context_validation.evaluate_context_with_llm(
+        "Explain machine learning", sample_documents, mock_llm
+    )
+
+    assert result["passed"] is False
+    assert result["status"] == "ERROR"
+    assert "No JSON object found" in result["reason"]
 
 
 # Test 24: Missing reason should use an empty string.
@@ -851,20 +859,136 @@ def test_quality_llm_failure_overrides_similarity(sample_documents, mock_llm):
 
 
 # ============================================================
-# TEST WORKFLOW
+# 5. TEST STATUS PROPAGATION AND ERROR HANDLING
 # ============================================================
 
-# 1. Create sample LangChain documents.
-# 2. Test validate_context() for document availability and content length.
-# 3. Test minimum document count and custom validation settings.
-# 4. Test calculate_context_relevance() using mocked embeddings.
-# 5. Verify cosine similarity, threshold, and zero-vector behavior.
-# 6. Test evaluate_context_with_llm() using mocked LLM responses.
-# 7. Verify JSON parsing and boolean validation.
-# 8. Test check_context_quality() with basic validation only.
-# 9. Test similarity-only and LLM-only execution.
-# 10. Test combined checks and LLM priority.
-# 11. Verify expected results using assertions.
+# Test 35: LLM invocation errors should return ERROR.
+def test_llm_exception_returns_error(sample_documents, mock_llm):
+    """Verify that an LLM exception is not classified as rejection."""
+
+    mock_llm.invoke.side_effect = RuntimeError("Groq unavailable")
+
+    result = context_validation.evaluate_context_with_llm(
+        "Explain machine learning", sample_documents, mock_llm
+    )
+
+    assert result["passed"] is False
+    assert result["status"] == "ERROR"
+    assert "Groq unavailable" in result["reason"]
+
+
+# Test 36: Malformed JSON should return ERROR.
+def test_llm_invalid_json_returns_error(sample_documents, mock_llm):
+    """Verify that malformed JSON returns ERROR."""
+
+    mock_llm.invoke.return_value.content = "Invalid response"
+
+    result = context_validation.evaluate_context_with_llm(
+        "Explain machine learning", sample_documents, mock_llm
+    )
+
+    assert result["status"] == "ERROR"
+    assert result["passed"] is False
+
+
+# Test 37: Missing required fields should return ERROR.
+def test_llm_missing_required_field_returns_error(sample_documents, mock_llm):
+    """Verify that missing required fields return ERROR."""
+
+    mock_llm.invoke.return_value.content = json.dumps({
+        "relevant": True,
+    })
+
+    result = context_validation.evaluate_context_with_llm(
+        "Explain machine learning", sample_documents, mock_llm
+    )
+
+    assert result["status"] == "ERROR"
+    assert result["passed"] is False
+
+
+# Test 38: Combined quality check should propagate LLM ERROR.
+def test_quality_propagates_llm_error(sample_documents, mock_llm):
+    """Verify that an LLM error propagates to the combined result."""
+
+    mock_llm.invoke.side_effect = RuntimeError("Groq rate limit exceeded")
+
+    result = context_validation.check_context_quality(
+        query="Explain machine learning",
+        documents=sample_documents,
+        llm=mock_llm,
+    )
+
+    assert result["passed"] is False
+    assert result["status"] == "ERROR"
+    assert result["llm_check"]["status"] == "ERROR"
+
+
+# Test 39: Embedding failures should return ERROR.
+def test_quality_propagates_embedding_error(sample_documents):
+    """Verify that embedding failures propagate as ERROR."""
+
+    embeddings = MagicMock()
+    embeddings.embed_query.side_effect = RuntimeError(
+        "Embedding service unavailable"
+    )
+
+    result = context_validation.check_context_quality(
+        query="Explain machine learning",
+        documents=sample_documents,
+        embeddings=embeddings,
+    )
+
+    assert result["passed"] is False
+    assert result["status"] == "ERROR"
+    assert result["similarity_check"]["status"] == "ERROR"
+
+
+# Test 40: Irrelevant context should return REJECTED.
+def test_quality_rejects_irrelevant_context(sample_documents, mock_llm):
+    """Verify that genuine irrelevant context returns REJECTED."""
+
+    mock_llm.invoke.return_value.content = json.dumps({
+        "relevant": False,
+        "sufficient": False,
+        "reason": "The retrieved documents are unrelated.",
+    })
+
+    result = context_validation.check_context_quality(
+        query="Explain machine learning",
+        documents=sample_documents,
+        llm=mock_llm,
+    )
+
+    assert result["passed"] is False
+    assert result["status"] == "REJECTED"
+    assert result["llm_check"]["status"] == "REJECTED"
+
+# ============================================================
+# WORKFLOW
+# ============================================================
+
+# 1. check_context_quality() receives the query, retrieved documents,
+#    embeddings, and LLM.
+#
+# 2. validate_context() checks document availability and minimum
+#    content length.
+#
+# 3. calculate_context_relevance() measures query-document cosine
+#    similarity when embeddings are provided.
+#
+# 4. evaluate_context_with_llm() evaluates context relevance and
+#    sufficiency when an LLM is provided.
+#
+# 5. If an LLM is configured, its evaluation determines the final
+#    relevance and sufficiency decision.
+#
+# 6. If no LLM is configured, embedding similarity determines the
+#    final decision.
+#
+# 7. Technical failures are reported as ERROR.
+#
+# 8. Return the final result with passed, status, and reason.
 
 
 # ============================================================
@@ -873,12 +997,25 @@ def test_quality_llm_failure_overrides_similarity(sample_documents, mock_llm):
 
 """
 flowchart TD
-    A[Start Tests] --> B[Prepare Documents and Mocks]
-    B --> C[Basic Context Validation]
-    C --> D[Embedding Similarity Tests]
-    D --> E[LLM Evaluation Tests]
-    E --> F[Combined Quality Tests]
-    F --> G[Verify LLM Priority]
-    G --> H[Assertions]
-    H --> I[Pass or Fail]
+    A[Query + Retrieved Documents] --> B[Basic Validation]
+
+    B --> C{Documents Valid?}
+
+    C -->|No| D[REJECTED]
+    C -->|Yes| E{Embeddings Provided?}
+
+    E -->|Yes| F[Calculate Cosine Similarity]
+    E -->|No| H{LLM Provided?}
+
+    F --> I{Embedding Error?}
+    I -->|Yes| J[ERROR]
+    I -->|No| H
+
+    H -->|Yes| K[LLM Context Evaluation]
+    H -->|No| L[Final PASSED]
+
+    K --> M{LLM Evaluation Result?}
+    M -->|Technical Error| J
+    M -->|Irrelevant or Insufficient| D
+    M -->|Relevant and Sufficient| L
 """

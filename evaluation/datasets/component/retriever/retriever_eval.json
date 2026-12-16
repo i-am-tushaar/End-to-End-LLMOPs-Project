@@ -131,7 +131,7 @@
       "expected_output": "The Transformer achieved 28.4 BLEU on English-to-German translation and 41.0 BLEU on English-to-French translation in the reported WMT 2014 results.",
       "expected_facts": [
         "English-to-German BLEU score was 28.4.",
-        "English-to-French BLEU score was 41.8.",
+        "English-to-French BLEU score was 41.0.",
         "The results were reported for WMT 2014."
       ]
     }

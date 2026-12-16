@@ -54,9 +54,9 @@ thresholds:
       completeness: 0.7
 
   pipeline:
-    contextual_relevancy: null
-    faithfulness: null
-    answer_relevancy: null
+    contextual_relevancy: 0.7
+    faithfulness: 0.7
+    answer_relevancy: 0.7
 
 
 # 5. DIRECTORY PATHS
@@ -74,7 +74,7 @@ datasets:
     generator: "evaluation/datasets/component/generator/generator_eval.json"
 
   pipeline:
-    rag_triad: "evaluation/datasets/pipeline/rag_triad_eval.json"
+    rag_triad: "evaluation/datasets/pipeline/pipeline_eval.json"
 
   application:
     operations: "evaluation/datasets/application/operations/operations_eval.json"

@@ -437,7 +437,7 @@ def test_context_document_safety_failure(
     # 4. Verify document rejection.
     assert result["passed"] is False
     assert result["stage"] == "intermediate"
-    assert result["reason"] == "Unsafe retrieved documents were detected."
+    assert result["reason"] == "Unsafe or unverified retrieved documents were detected."
 
     # 5. Verify that later checks did not run.
     context_mock.assert_not_called()

@@ -55,6 +55,10 @@ Pipeline Position:
     -> LLM Generation -> Output Guardrails -> Final Answer
 """
 
+# =============================================================================
+# 1. IMPORT DEPENDENCIES
+# =============================================================================
+
 import sys
 from typing import Any, Dict, List, Optional
 
@@ -72,12 +76,13 @@ from multi_doc_chat.guardrails.guardrails_manager import GuardrailsManager
 from multi_doc_chat.src.document_chat.step_01_query_rewriter import rewrite_question
 from multi_doc_chat.src.document_chat.step_02_document_retriever import load_faiss_retriever
 from multi_doc_chat.src.document_chat.step_03_document_reranker import rerank_documents
-from multi_doc_chat.src.document_chat.step_04_context_builder import (
-    format_documents,
-    build_safe_context,
-)
+from multi_doc_chat.src.document_chat.step_04_context_builder import format_documents, build_safe_context
 from multi_doc_chat.src.document_chat.step_05_prompt_builder import build_qa_prompt
 
+
+# =============================================================================
+# 2. CONVERSATIONAL RAG
+# =============================================================================
 
 class ConversationalRAG:
     """Manage the complete conversational RAG pipeline."""
@@ -88,18 +93,10 @@ class ConversationalRAG:
             self.session_id = session_id
             self.llm = self._load_llm()
 
-            self.guardrails = GuardrailsManager(
-                llm=self.llm,
-                use_ml=True,
-                use_ner=True,
-            )
+            self.guardrails = GuardrailsManager(llm=self.llm, use_ml=True, use_ner=True)
 
-            self.contextualize_prompt = PROMPT_REGISTRY[
-                PromptType.CONTEXTUALIZE_QUESTION.value
-            ]
-            self.qa_prompt = PROMPT_REGISTRY[
-                PromptType.CONTEXT_QA.value
-            ]
+            self.contextualize_prompt = PROMPT_REGISTRY[PromptType.CONTEXTUALIZE_QUESTION.value]
+            self.qa_prompt = PROMPT_REGISTRY[PromptType.CONTEXT_QA.value]
 
             self.retriever = retriever
             self.embeddings = None
@@ -111,47 +108,37 @@ class ConversationalRAG:
             self.last_retrieved_guardrails: Dict[str, Any] = {}
             self.last_retrieved_context: str = ""
 
+            # Guardrails and pipeline status tracking.
+            self.last_input_guardrails: Dict[str, Any] = {}
+            self.last_output_guardrails: Dict[str, Any] = {}
+            self.last_pipeline_status: str = "NOT_STARTED"
+
             if self.retriever is not None:
                 self._build_lcel_chain()
 
-            log.info(
-                "ConversationalRAG initialized",
-                session_id=session_id,
-            )
+            log.info("ConversationalRAG initialized", session_id=session_id)
 
         except DocumentPortalException:
             raise
         except Exception:
             log.exception("Failed to initialize ConversationalRAG")
-            raise DocumentPortalException(
-                "Initialization error in ConversationalRAG",
-                sys,
-            )
+            raise DocumentPortalException("Initialization error in ConversationalRAG", sys)
 
     # ---------------------------------------------------------
     # PUBLIC METHODS
     # ---------------------------------------------------------
 
     def load_retriever_from_faiss(
-        self,
-        index_path: str,
-        k: int = 5,
-        index_name: str = "index",
-        search_type: str = "similarity",
-        fetch_k: int = 20,
-        lambda_mult: float = 0.5,
-        search_kwargs: Optional[Dict[str, Any]] = None,
+        self, index_path: str, k: int = 5, index_name: str = "index",
+        search_type: str = "similarity", fetch_k: int = 20,
+        lambda_mult: float = 0.5, search_kwargs: Optional[Dict[str, Any]] = None,
     ):
         """Load FAISS index and configure the retriever."""
         try:
             self.retriever, self.embeddings = load_faiss_retriever(
-                index_path=index_path,
-                k=k,
-                index_name=index_name,
-                search_type=search_type,
-                fetch_k=fetch_k,
-                lambda_mult=lambda_mult,
-                search_kwargs=search_kwargs,
+                index_path=index_path, k=k, index_name=index_name,
+                search_type=search_type, fetch_k=fetch_k,
+                lambda_mult=lambda_mult, search_kwargs=search_kwargs,
             )
 
             # Share the same embeddings with Guardrails.
@@ -161,11 +148,8 @@ class ConversationalRAG:
 
             log.info(
                 "FAISS retriever loaded successfully",
-                index_path=index_path,
-                index_name=index_name,
-                search_type=search_type,
-                k=k,
-                session_id=self.session_id,
+                index_path=index_path, index_name=index_name,
+                search_type=search_type, k=k, session_id=self.session_id,
             )
 
             return self.retriever
@@ -174,16 +158,9 @@ class ConversationalRAG:
             raise
         except Exception:
             log.exception("Failed to load retriever from FAISS")
-            raise DocumentPortalException(
-                "Loading error in ConversationalRAG",
-                sys,
-            )
+            raise DocumentPortalException("Loading error in ConversationalRAG", sys)
 
-    def invoke(
-        self,
-        user_input: str,
-        chat_history: Optional[List[BaseMessage]] = None,
-    ) -> str:
+    def invoke(self, user_input: str, chat_history: Optional[List[BaseMessage]] = None) -> str:
         """Execute the RAG pipeline and return a validated answer."""
         try:
             if self.chain is None:
@@ -192,33 +169,22 @@ class ConversationalRAG:
                     sys,
                 )
 
-            payload = {
-                "input": user_input,
-                "chat_history": chat_history or [],
-            }
-
+            payload = {"input": user_input, "chat_history": chat_history or []}
             answer = self.chain.invoke(payload)
 
             if not answer:
-                log.warning(
-                    "No answer generated",
-                    session_id=self.session_id,
-                )
+                log.warning("No answer generated", session_id=self.session_id)
                 return "No answer generated."
 
             try:
                 answer = ChatAnswer(answer=str(answer)).answer
             except ValidationError:
                 log.exception("Invalid chat answer")
-                raise DocumentPortalException(
-                    "Invalid chat answer",
-                    sys,
-                )
+                raise DocumentPortalException("Invalid chat answer", sys)
 
             log.info(
                 "Chain invoked successfully",
-                session_id=self.session_id,
-                answer_preview=str(answer)[:150],
+                session_id=self.session_id, answer_preview=str(answer)[:150],
             )
 
             return answer
@@ -227,10 +193,7 @@ class ConversationalRAG:
             raise
         except Exception:
             log.exception("Failed to invoke ConversationalRAG")
-            raise DocumentPortalException(
-                "Invocation error in ConversationalRAG",
-                sys,
-            )
+            raise DocumentPortalException("Invocation error in ConversationalRAG", sys)
 
     # ---------------------------------------------------------
     # INTERNAL METHODS
@@ -244,36 +207,21 @@ class ConversationalRAG:
             if llm is None:
                 raise ValueError("LLM could not be loaded")
 
-            log.info(
-                "LLM loaded successfully",
-                session_id=self.session_id,
-            )
-
+            log.info("LLM loaded successfully", session_id=self.session_id)
             return llm
 
         except Exception:
             log.exception("Failed to load LLM")
-            raise DocumentPortalException(
-                "LLM loading error in ConversationalRAG",
-                sys,
-            )
+            raise DocumentPortalException("LLM loading error in ConversationalRAG", sys)
 
-    def _rewrite_question(
-        self,
-        user_input: str,
-        chat_history: List[BaseMessage],
-    ) -> str:
+    def _rewrite_question(self, user_input: str, chat_history: List[BaseMessage]) -> str:
         """Convert follow-up questions into standalone queries."""
         return rewrite_question(
             llm=self.llm,
             contextualize_prompt=self.contextualize_prompt,
             user_input=user_input,
             chat_history=chat_history,
-            on_response=lambda response: setattr(
-                self,
-                "last_ai_message",
-                response,
-            ),
+            on_response=lambda response: setattr(self, "last_ai_message", response),
         )
 
     def _run_pipeline(self, payload: Dict[str, Any]) -> str:
@@ -282,38 +230,37 @@ class ConversationalRAG:
         user_input = payload.get("input", "")
         chat_history = payload.get("chat_history", [])
 
-        # Step 1: Reset per-request tracking
+        # Step 1: Reset per-request tracking.
         self.last_retrieved_context = ""
         self.last_retrieved_guardrails = {}
+        self.last_input_guardrails = {}
+        self.last_output_guardrails = {}
         self.last_scope_result = {}
+        self.last_pipeline_status = "RUNNING"
 
-        # Step 2: Input validation
+        # Step 2: Input validation.
         input_result = self.guardrails.check_input(user_input)
+        self.last_input_guardrails = input_result
 
         if not input_result["passed"]:
+            self.last_pipeline_status = input_result.get("status", "ERROR")
+
             log.warning(
                 "Input blocked by Guardrails",
+                status=self.last_pipeline_status,
                 reason=input_result["reason"],
                 session_id=self.session_id,
             )
             return input_result["reason"]
 
-        # Step 3: Query rewriting
-        standalone_question = self._rewrite_question(
-            user_input,
-            chat_history,
-        )
+        # Step 3: Query rewriting.
+        standalone_question = self._rewrite_question(user_input, chat_history)
 
-        # Step 4: FAISS retrieval
-        candidate_documents = self.retriever.invoke(
-            standalone_question
-        )
+        # Step 4: FAISS retrieval.
+        candidate_documents = self.retriever.invoke(standalone_question)
 
-        # Step 5: Document reranking
-        documents = rerank_documents(
-            standalone_question,
-            candidate_documents,
-        )
+        # Step 5: Document reranking.
+        documents = rerank_documents(standalone_question, candidate_documents)
 
         log.info(
             "Documents retrieved and reranked",
@@ -322,7 +269,7 @@ class ConversationalRAG:
             session_id=self.session_id,
         )
 
-        # Step 6: Intermediate Guardrails
+        # Step 6: Intermediate Guardrails.
         retrieved_result = self.guardrails.check_retrieved_context(
             user_query=standalone_question,
             documents=documents,
@@ -332,46 +279,36 @@ class ConversationalRAG:
         self.last_scope_result = retrieved_result.get("scope", {})
 
         if not retrieved_result["passed"]:
+            self.last_pipeline_status = retrieved_result.get("status", "ERROR")
+
             log.warning(
                 "Retrieved context blocked by Guardrails",
+                status=self.last_pipeline_status,
                 reason=retrieved_result["reason"],
                 session_id=self.session_id,
             )
 
-            scope_response = retrieved_result.get(
-                "scope_response",
-                {},
-            )
+            scope_response = retrieved_result.get("scope_response", {})
 
-            return (
-                scope_response.get("response")
-                or retrieved_result["reason"]
-            )
+            return scope_response.get("response") or retrieved_result["reason"]
 
-        # Step 7: Approved, PII-filtered documents
+        # Step 7: Approved, PII-filtered documents.
         safe_documents = retrieved_result["documents"]
 
-        scope_response = retrieved_result.get(
-            "scope_response",
-            {},
-        )
+        scope_response = retrieved_result.get("scope_response", {})
+        scope_instruction = scope_response.get("instruction", "")
 
-        scope_instruction = scope_response.get(
-            "instruction",
-            "",
-        )
-
-        # Step 8: Prepare and capture context
+        # Step 8: Prepare and capture context.
         retrieved_context = format_documents(safe_documents)
         self.last_retrieved_context = retrieved_context
 
-        # Step 9: Build security-protected context
+        # Step 9: Build security-protected context.
         safe_context = build_safe_context(
             documents=safe_documents,
             scope_instruction=scope_instruction,
         )
 
-        # Step 10: Build QA prompt
+        # Step 10: Build QA prompt.
         prompt_value = build_qa_prompt(
             qa_prompt=self.qa_prompt,
             safe_context=safe_context,
@@ -380,40 +317,35 @@ class ConversationalRAG:
             scope_instruction=scope_instruction,
         )
 
-        log.info(
-            "Retrieved context passed Guardrails",
-            session_id=self.session_id,
-        )
+        log.info("Retrieved context passed Guardrails", session_id=self.session_id)
 
-        # Step 11: Generate answer
+        # Step 11: Generate answer.
         response = self.llm.invoke(prompt_value)
 
         if isinstance(response, AIMessage):
             self.last_ai_message = response
-            self.last_usage = (
-                getattr(response, "usage_metadata", {}) or {}
-            )
+            self.last_usage = getattr(response, "usage_metadata", {}) or {}
             generated_answer = str(response.content)
-
         else:
             self.last_ai_message = None
             generated_answer = str(response)
 
-        # Step 12: Output Guardrails
+        # Step 12: Output Guardrails.
         output_result = self.guardrails.check_output(
             user_input=user_input,
             answer=generated_answer,
             retrieved_context=retrieved_context,
         )
 
+        self.last_output_guardrails = output_result
+
         if not output_result["passed"]:
-            hallucination_result = output_result.get(
-                "hallucination",
-                {},
-            )
+            self.last_pipeline_status = output_result.get("status", "ERROR")
+            hallucination_result = output_result.get("hallucination", {})
 
             log.warning(
                 "Generated output blocked by Guardrails",
+                status=self.last_pipeline_status,
                 reason=output_result["reason"],
                 hallucination=hallucination_result,
                 session_id=self.session_id,
@@ -421,34 +353,27 @@ class ConversationalRAG:
 
             return output_result["reason"]
 
+        self.last_pipeline_status = "PASSED"
         return output_result["answer"]
 
     def _build_lcel_chain(self):
         """Build the LangChain runnable for the guarded RAG pipeline."""
         try:
             if self.retriever is None:
-                raise DocumentPortalException(
-                    "No retriever set before building chain",
-                    sys,
-                )
+                raise DocumentPortalException("No retriever set before building chain", sys)
 
             self.chain = RunnableLambda(self._run_pipeline)
 
-            log.info(
-                "Guarded RAG pipeline built successfully",
-                session_id=self.session_id,
-            )
+            log.info("Guarded RAG pipeline built successfully", session_id=self.session_id)
 
         except DocumentPortalException:
             raise
         except Exception:
             log.exception("Failed to build guarded RAG pipeline")
-            raise DocumentPortalException(
-                "Failed to build guarded RAG pipeline",
-                sys,
-            )
+            raise DocumentPortalException("Failed to build guarded RAG pipeline", sys)
 
 
+# =============================================================================
 # WORKFLOW:
 # 1. Initialize LLM, prompts, and Guardrails.
 # 2. Load FAISS retriever and embeddings.

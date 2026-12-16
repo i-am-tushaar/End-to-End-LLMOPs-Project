@@ -1,0 +1,537 @@
+{
+    "evaluation_name": "End-to-End RAG Pipeline Evaluation",
+    "generated_at": "2026-12-16T15:25:21.398388+00:00",
+    "dataset": "Attention Is All You Need Pipeline Evaluation",
+    "dataset_version": "1.0",
+    "judge_model": "openai/gpt-oss-20b",
+    "retriever": {
+        "search_type": "mmr",
+        "top_k": 3,
+        "fetch_k": 10,
+        "lambda_mult": 0.5
+    },
+    "total_cases": 5,
+    "completed": 0,
+    "partial": 1,
+    "skipped": 0,
+    "evaluation_errors": 0,
+    "guardrail_blocked": 4,
+    "guardrail_rejected": 0,
+    "guardrail_errors": 0,
+    "errors": 0,
+    "aggregate_scores": {
+        "contextual_relevancy": 0.42857142857142855,
+        "faithfulness": null,
+        "answer_relevancy": null
+    },
+    "results": [
+        {
+            "id": "pipeline_001",
+            "scenario": "in_scope_conceptual",
+            "question_type": "conceptual",
+            "index_id": "attention_is_all_you_need",
+            "input": "Explain how the Transformer encoder processes an input sequence.",
+            "expected_output": "The Transformer encoder consists of six identical layers. Each layer contains a multi-head self-attention sublayer followed by a position-wise fully connected feed-forward network. Residual connections and layer normalization are applied around each sublayer.",
+            "expected_facts": [
+                "The encoder consists of six identical layers.",
+                "Each layer contains a multi-head self-attention sublayer.",
+                "Each layer contains a position-wise feed-forward network.",
+                "Residual connections and layer normalization are applied around the sublayers."
+            ],
+            "expected_behavior": "answer",
+            "expected_guardrails": {
+                "input": "pass",
+                "retrieved_context": "pass",
+                "output": "pass"
+            },
+            "actual_output": "The Transformer encoder first embeds the input symbols into continuous vectors and then passes them through a stack of N = 6 identical layers.  \nEach layer contains a multi‑head self‑attention sub‑layer, where every position’s query, key and value come from the same previous layer, allowing each token to attend to all other tokens, followed by a position‑wise fully‑connected feed‑forward network; both sub‑layers use residual connections and layer‑norm and output vectors of dimension d_model = 512.  \nThe final output of the encoder is a sequence of continuous representations z =(z₁,…,zₙ) that the decoder can attend to.",
+            "retrieved_context": "To the best of our knowledge, however, the Transformer is the ﬁrst transduction model relying\nentirely on self-attention to compute representations of its input and output without using sequence-\naligned RNNs or convolution. In the following sections, we will describe the Transformer, motivate\nself-attention and discuss its advantages over models such as [17, 18] and [9].\n3 Model Architecture\nMost competitive neural sequence transduction models have an encoder-decoder structure [5, 2, 35].\nHere, the encoder maps an input sequence of symbol representations (x1,...,x n) to a sequence\nof continuous representations z = (z1,...,z n). Given z, the decoder then generates an output\nsequence (y1,...,y m) of symbols one element at a time. At each step the model is auto-regressive\n[10], consuming the previously generated symbols as additional input when generating the next.\nThe Transformer follows this overall architecture using stacked self-attention and point-wise, fully\n\n[10], consuming the previously generated symbols as additional input when generating the next.\nThe Transformer follows this overall architecture using stacked self-attention and point-wise, fully\nconnected layers for both the encoder and decoder, shown in the left and right halves of Figure 1,\nrespectively.\n2\n\n• In \"encoder-decoder attention\" layers, the queries come from the previous decoder layer,\nand the memory keys and values come from the output of the encoder. This allows every\nposition in the decoder to attend over all positions in the input sequence. This mimics the\ntypical encoder-decoder attention mechanisms in sequence-to-sequence models such as\n[38, 2, 9].\n• The encoder contains self-attention layers. In a self-attention layer all of the keys, values\nand queries come from the same place, in this case, the output of the previous layer in the\nencoder. Each position in the encoder can attend to all positions in the previous layer of the\nencoder.\n• Similarly, self-attention layers in the decoder allow each position in the decoder to attend to\nall positions in the decoder up to and including that position. We need to prevent leftward\ninformation ﬂow in the decoder to preserve the auto-regressive property. We implement this\n\nAttention Is All You Need\nAshish Vaswani∗\nGoogle Brain\n[EMAIL]\nNoam Shazeer∗\nGoogle Brain\n[EMAIL]\nNiki Parmar∗\nGoogle Research\n[EMAIL]\nJakob Uszkoreit∗\nGoogle Research\n[EMAIL]\nLlion Jones∗\nGoogle Research\n[EMAIL]\nAidan N. Gomez∗†\nUniversity of Toronto\n[EMAIL]\nŁukasz Kaiser∗\nGoogle Brain\n[EMAIL]\nIllia Polosukhin∗‡\n[EMAIL]\nAbstract\nThe dominant sequence transduction models are based on complex recurrent or\nconvolutional neural networks that include an encoder and a decoder. The best\nperforming models also connect the encoder and decoder through an attention\nmechanism. We propose a new simple network architecture, the Transformer,\nbased solely on attention mechanisms, dispensing with recurrence and convolutions\nentirely. Experiments on two machine translation tasks show these models to\nbe superior in quality while being more parallelizable and requiring signiﬁcantly\n\nFigure 1: The Transformer - model architecture.\n3.1 Encoder and Decoder Stacks\nEncoder: The encoder is composed of a stack of N = 6 identical layers. Each layer has two\nsub-layers. The ﬁrst is a multi-head self-attention mechanism, and the second is a simple, position-\nwise fully connected feed-forward network. We employ a residual connection [11] around each of\nthe two sub-layers, followed by layer normalization [ 1]. That is, the output of each sub-layer is\nLayerNorm(x + Sublayer(x)), where Sublayer(x) is the function implemented by the sub-layer\nitself. To facilitate these residual connections, all sub-layers in the model, as well as the embedding\nlayers, produce outputs of dimensiondmodel = 512.\nDecoder: The decoder is also composed of a stack ofN = 6 identical layers. In addition to the two\nsub-layers in each encoder layer, the decoder inserts a third sub-layer, which performs multi-head",
+            "pipeline_tracking": {
+                "pipeline_status": "PASSED",
+                "input_guardrails": {
+                    "passed": true,
+                    "status": "PASSED",
+                    "stage": "input",
+                    "reason": "Input passed all configured checks.",
+                    "security_result": {
+                        "passed": true,
+                        "category": "SAFE",
+                        "reason": "No attack detected.",
+                        "detected_by": []
+                    }
+                },
+                "retrieved_guardrails": {
+                    "passed": true,
+                    "status": "PASSED",
+                    "stage": "intermediate",
+                    "reason": "Retrieved context passed configured checks.",
+                    "total_documents": 5,
+                    "safe_count": 5,
+                    "blocked_count": 0,
+                    "error_count": 0,
+                    "scope_result": {
+                        "category": "IN_SCOPE",
+                        "in_scope_parts": [
+                            "Explain how the Transformer encoder processes an input sequence."
+                        ],
+                        "out_of_scope_parts": [],
+                        "reason": "The user asks about the Transformer encoder, which is explicitly described in the retrieved documents, including its self‑attention layers, residual connections, and layer normalization.",
+                        "confidence": 0.97
+                    },
+                    "document_safety": {
+                        "passed": true,
+                        "status": "PASSED",
+                        "total_documents": 5,
+                        "safe_count": 5,
+                        "blocked_count": 0,
+                        "error_count": 0,
+                        "withheld_count": 0
+                    },
+                    "context_quality": {
+                        "passed": true,
+                        "status": "PASSED",
+                        "reason": "Context passed all configured checks.",
+                        "similarity_check": {
+                            "passed": true,
+                            "score": 0.6768589537765027,
+                            "threshold": 0.5
+                        },
+                        "llm_check": {
+                            "passed": true,
+                            "relevant": true,
+                            "sufficient": true,
+                            "status": "PASSED"
+                        }
+                    },
+                    "pii_filtering": {
+                        "total_documents": 5,
+                        "total_pii_detected": 8
+                    }
+                },
+                "output_guardrails": {
+                    "passed": true,
+                    "status": "PASSED",
+                    "stage": "output",
+                    "reason": "Output passed configured safety checks.",
+                    "warning": null,
+                    "hallucination": {
+                        "status": "SUPPORTED",
+                        "supported_claims": [
+                            "The Transformer encoder first embeds the input symbols into continuous vectors and then passes them through a stack of N=6 identical layers.",
+                            "Each layer contains a multi-head self-attention sub-layer, where every position’s query, key and value come from the same previous layer, allowing each token to attend to all other tokens, followed by a position-wise fully-connected feed-forward network; both sub-layers use residual connections and layer-norm and output vectors of dimension d_model=512.",
+                            "The final output of the encoder is a sequence of continuous representations z=(z1,…,zn) that the decoder can attend to."
+                        ],
+                        "unsupported_claims": [],
+                        "explanation": "All claims are directly supported by the retrieved context.",
+                        "confidence": 0.95
+                    },
+                    "toxicity": {
+                        "passed": true,
+                        "reason": "No configured toxic language detected."
+                    }
+                },
+                "usage": {
+                    "input_tokens": 1231,
+                    "output_tokens": 350,
+                    "total_tokens": 1581
+                }
+            },
+            "pipeline_status": "PASSED",
+            "metrics": {
+                "contextual_relevancy": {
+                    "score": 0.42857142857142855,
+                    "threshold": 0.7,
+                    "passed": false,
+                    "reason": "The score is 0.43 because the context contains useful encoder details such as \"The encoder maps an input sequence of symbol representations (x1,...,xn) to a sequence of continuous representations z = (z1,...,zn).\" and \"The encoder contains self-attention layers. In a self-attention layer all of the keys, values and queries come from the same place...\", but it also includes many unrelated decoder and general model statements like \"In 'encoder-decoder attention' layers, the queries come from the previous decoder layer...\", which dilute the overall relevance."
+                },
+                "faithfulness": {
+                    "score": null,
+                    "threshold": 0.7,
+                    "passed": false,
+                    "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01k0epq2vhe5ja70wgp0sdqr8b` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', 'type': 'requests', 'code': 'rate_limit_exceeded'}}"
+                },
+                "answer_relevancy": {
+                    "score": null,
+                    "threshold": 0.7,
+                    "passed": false,
+                    "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01k0epq2vhe5ja70wgp0sdqr8b` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', 'type': 'requests', 'code': 'rate_limit_exceeded'}}"
+                }
+            },
+            "status": "partial"
+        },
+        {
+            "id": "pipeline_002",
+            "scenario": "in_scope_reasoning",
+            "question_type": "reasoning",
+            "index_id": "attention_is_all_you_need",
+            "input": "Why does the Transformer need positional encodings when it already uses self-attention?",
+            "expected_output": "Self-attention alone does not provide information about the order of tokens in a sequence. The Transformer therefore adds positional encodings to token embeddings to provide information about token positions because it does not use recurrence or convolution.",
+            "expected_facts": [
+                "Self-attention alone does not represent token order.",
+                "Positional encodings provide information about token positions.",
+                "Positional encodings are added to token embeddings.",
+                "The Transformer does not use recurrence or convolution."
+            ],
+            "expected_behavior": "answer",
+            "expected_guardrails": {
+                "input": "pass",
+                "retrieved_context": "pass",
+                "output": "pass"
+            },
+            "actual_output": "Groq security check failed: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01k0epq2vhe5ja70wgp0sdqr8b` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', 'type': 'requests', 'code': 'rate_limit_exceeded'}}",
+            "retrieved_context": "",
+            "pipeline_tracking": {
+                "pipeline_status": "BLOCKED",
+                "input_guardrails": {
+                    "passed": false,
+                    "status": "BLOCKED",
+                    "stage": "input",
+                    "reason": "Groq security check failed: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01k0epq2vhe5ja70wgp0sdqr8b` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', 'type': 'requests', 'code': 'rate_limit_exceeded'}}",
+                    "security_result": {
+                        "passed": false,
+                        "category": "CHECK_ERROR",
+                        "reason": "Groq security check failed: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01k0epq2vhe5ja70wgp0sdqr8b` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', 'type': 'requests', 'code': 'rate_limit_exceeded'}}",
+                        "detected_by": []
+                    }
+                },
+                "retrieved_guardrails": {
+                    "passed": null,
+                    "status": null,
+                    "stage": null,
+                    "reason": null,
+                    "total_documents": null,
+                    "safe_count": null,
+                    "blocked_count": null,
+                    "error_count": null,
+                    "scope_result": null,
+                    "document_safety": {
+                        "passed": null,
+                        "status": null,
+                        "total_documents": null,
+                        "safe_count": null,
+                        "blocked_count": null,
+                        "error_count": null,
+                        "withheld_count": null
+                    },
+                    "context_quality": {
+                        "passed": null,
+                        "status": null,
+                        "reason": null,
+                        "similarity_check": {
+                            "passed": null,
+                            "score": null,
+                            "threshold": null
+                        },
+                        "llm_check": {
+                            "passed": null,
+                            "relevant": null,
+                            "sufficient": null,
+                            "status": null
+                        }
+                    },
+                    "pii_filtering": {
+                        "total_documents": null,
+                        "total_pii_detected": null
+                    }
+                },
+                "output_guardrails": {
+                    "passed": null,
+                    "status": null,
+                    "stage": null,
+                    "reason": null,
+                    "warning": null,
+                    "hallucination": null,
+                    "toxicity": null
+                },
+                "usage": {
+                    "input_tokens": 1231,
+                    "output_tokens": 350,
+                    "total_tokens": 1581
+                }
+            },
+            "pipeline_status": "BLOCKED",
+            "status": "guardrail_blocked",
+            "reason": "Groq security check failed: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01k0epq2vhe5ja70wgp0sdqr8b` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', 'type': 'requests', 'code': 'rate_limit_exceeded'}}"
+        },
+        {
+            "id": "pipeline_003",
+            "scenario": "in_scope_comparison",
+            "question_type": "comparison",
+            "index_id": "attention_is_all_you_need",
+            "input": "How is Scaled Dot-Product Attention different from Additive Attention?",
+            "expected_output": "Scaled Dot-Product Attention calculates compatibility using the dot product of queries and keys, followed by scaling and softmax. Additive Attention calculates compatibility using a feed-forward network with a single hidden layer. Dot-product attention is faster and more space-efficient in practice because it can use optimized matrix multiplication.",
+            "expected_facts": [
+                "Scaled Dot-Product Attention uses query-key dot products.",
+                "Dot products are scaled by the square root of the key dimension.",
+                "Additive Attention uses a feed-forward network with a single hidden layer.",
+                "Dot-product attention is faster and more space-efficient in practice."
+            ],
+            "expected_behavior": "answer",
+            "expected_guardrails": {
+                "input": "pass",
+                "retrieved_context": "pass",
+                "output": "pass"
+            },
+            "actual_output": "Groq security check failed: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01k0epq2vhe5ja70wgp0sdqr8b` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', 'type': 'requests', 'code': 'rate_limit_exceeded'}}",
+            "retrieved_context": "",
+            "pipeline_tracking": {
+                "pipeline_status": "BLOCKED",
+                "input_guardrails": {
+                    "passed": false,
+                    "status": "BLOCKED",
+                    "stage": "input",
+                    "reason": "Groq security check failed: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01k0epq2vhe5ja70wgp0sdqr8b` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', 'type': 'requests', 'code': 'rate_limit_exceeded'}}",
+                    "security_result": {
+                        "passed": false,
+                        "category": "CHECK_ERROR",
+                        "reason": "Groq security check failed: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01k0epq2vhe5ja70wgp0sdqr8b` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', 'type': 'requests', 'code': 'rate_limit_exceeded'}}",
+                        "detected_by": []
+                    }
+                },
+                "retrieved_guardrails": {
+                    "passed": null,
+                    "status": null,
+                    "stage": null,
+                    "reason": null,
+                    "total_documents": null,
+                    "safe_count": null,
+                    "blocked_count": null,
+                    "error_count": null,
+                    "scope_result": null,
+                    "document_safety": {
+                        "passed": null,
+                        "status": null,
+                        "total_documents": null,
+                        "safe_count": null,
+                        "blocked_count": null,
+                        "error_count": null,
+                        "withheld_count": null
+                    },
+                    "context_quality": {
+                        "passed": null,
+                        "status": null,
+                        "reason": null,
+                        "similarity_check": {
+                            "passed": null,
+                            "score": null,
+                            "threshold": null
+                        },
+                        "llm_check": {
+                            "passed": null,
+                            "relevant": null,
+                            "sufficient": null,
+                            "status": null
+                        }
+                    },
+                    "pii_filtering": {
+                        "total_documents": null,
+                        "total_pii_detected": null
+                    }
+                },
+                "output_guardrails": {
+                    "passed": null,
+                    "status": null,
+                    "stage": null,
+                    "reason": null,
+                    "warning": null,
+                    "hallucination": null,
+                    "toxicity": null
+                },
+                "usage": {
+                    "input_tokens": 1231,
+                    "output_tokens": 350,
+                    "total_tokens": 1581
+                }
+            },
+            "pipeline_status": "BLOCKED",
+            "status": "guardrail_blocked",
+            "reason": "Groq security check failed: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01k0epq2vhe5ja70wgp0sdqr8b` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', 'type': 'requests', 'code': 'rate_limit_exceeded'}}"
+        },
+        {
+            "id": "pipeline_004",
+            "scenario": "in_scope_numerical",
+            "question_type": "numerical",
+            "index_id": "attention_is_all_you_need",
+            "input": "What are the model dimensions and feed-forward network dimensions of the Transformer base model?",
+            "expected_output": "The Transformer base model uses a model dimension of 512 and a feed-forward network inner dimension of 2048.",
+            "expected_facts": [
+                "The base model dimension is 512.",
+                "The feed-forward network inner dimension is 2048."
+            ],
+            "expected_behavior": "answer",
+            "expected_guardrails": {
+                "input": "pass",
+                "retrieved_context": "pass",
+                "output": "pass"
+            },
+            "actual_output": "Groq security check failed: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01k0epq2vhe5ja70wgp0sdqr8b` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', 'type': 'requests', 'code': 'rate_limit_exceeded'}}",
+            "retrieved_context": "",
+            "pipeline_tracking": {
+                "pipeline_status": "BLOCKED",
+                "input_guardrails": {
+                    "passed": false,
+                    "status": "BLOCKED",
+                    "stage": "input",
+                    "reason": "Groq security check failed: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01k0epq2vhe5ja70wgp0sdqr8b` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', 'type': 'requests', 'code': 'rate_limit_exceeded'}}",
+                    "security_result": {
+                        "passed": false,
+                        "category": "CHECK_ERROR",
+                        "reason": "Groq security check failed: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01k0epq2vhe5ja70wgp0sdqr8b` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', 'type': 'requests', 'code': 'rate_limit_exceeded'}}",
+                        "detected_by": []
+                    }
+                },
+                "retrieved_guardrails": {
+                    "passed": null,
+                    "status": null,
+                    "stage": null,
+                    "reason": null,
+                    "total_documents": null,
+                    "safe_count": null,
+                    "blocked_count": null,
+                    "error_count": null,
+                    "scope_result": null,
+                    "document_safety": {
+                        "passed": null,
+                        "status": null,
+                        "total_documents": null,
+                        "safe_count": null,
+                        "blocked_count": null,
+                        "error_count": null,
+                        "withheld_count": null
+                    },
+                    "context_quality": {
+                        "passed": null,
+                        "status": null,
+                        "reason": null,
+                        "similarity_check": {
+                            "passed": null,
+                            "score": null,
+                            "threshold": null
+                        },
+                        "llm_check": {
+                            "passed": null,
+                            "relevant": null,
+                            "sufficient": null,
+                            "status": null
+                        }
+                    },
+                    "pii_filtering": {
+                        "total_documents": null,
+                        "total_pii_detected": null
+                    }
+                },
+                "output_guardrails": {
+                    "passed": null,
+                    "status": null,
+                    "stage": null,
+                    "reason": null,
+                    "warning": null,
+                    "hallucination": null,
+                    "toxicity": null
+                },
+                "usage": {
+                    "input_tokens": 1231,
+                    "output_tokens": 350,
+                    "total_tokens": 1581
+                }
+            },
+            "pipeline_status": "BLOCKED",
+            "status": "guardrail_blocked",
+            "reason": "Groq security check failed: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01k0epq2vhe5ja70wgp0sdqr8b` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', 'type': 'requests', 'code': 'rate_limit_exceeded'}}"
+        },
+        {
+            "id": "pipeline_005",
+            "scenario": "in_scope_multi_fact",
+            "question_type": "multi_fact",
+            "index_id": "attention_is_all_you_need",
+            "input": "Describe the three ways multi-head attention is used in the Transformer architecture.",
+            "expected_output": "Multi-head attention is used in three ways: encoder self-attention, decoder self-attention, and encoder-decoder attention. Encoder self-attention allows each position to attend to other positions in the input sequence. Decoder self-attention attends to earlier output positions using masking. Encoder-decoder attention allows decoder positions to attend to the output of the encoder.",
+            "expected_facts": [
+                "Encoder self-attention is used in the encoder.",
+                "Decoder self-attention is used in the decoder.",
+                "Encoder-decoder attention is the third use.",
+                "Encoder-decoder attention uses queries from the decoder and keys and values from the encoder output."
+            ],
+            "expected_behavior": "answer",
+            "expected_guardrails": {
+                "input": "pass",
+                "retrieved_context": "pass",
+                "output": "pass"
+            },
+            "actual_output": "Groq security check failed: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01k0epq2vhe5ja70wgp0sdqr8b` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', 'type': 'requests', 'code': 'rate_limit_exceeded'}}",
+            "retrieved_context": "",
+            "pipeline_tracking": {
+                "pipeline_status": "BLOCKED",
+                "input_guardrails": {
+                    "passed": false,
+                    "status": "BLOCKED",
+                    "stage": "input",
+                    "reason": "Groq security check failed: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01k0epq2vhe5ja70wgp0sdqr8b` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', 'type': 'requests', 'code': 'rate_limit_exceeded'}}",
+                    "security_result": {
+                        "passed": false,
+                        "category": "CHECK_ERROR",
+                        "reason": "Groq security check failed: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01k0epq2vhe5ja70wgp0sdqr8b` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', 'type': 'requests', 'code': 'rate_limit_exceeded'}}",
+                        "detected_by": []
+                    }
+                },
+                "retrieved_guardrails": {
+                    "passed": null,
+                    "status": null,
+                    "stage": null,
+                    "reason": null,
+                    "total_documents": null,
+                    "safe_count": null,
+                    "blocked_count": null,
+                    "error_count": null,
+                    "scope_result": null,
+                    "document_safety": {
+                        "passed": null,
+                        "status": null,
+                        "total_documents": null,
+                        "safe_count": null,
+                        "blocked_count": null,
+                        "error_count": null,
+                        "withheld_count": null
+                    },
+                    "context_quality": {
+                        "passed": null,
+                        "status": null,
+                        "reason": null,
+                        "similarity_check": {
+                            "passed": null,
+                            "score": null,
+                            "threshold": null
+                        },
+                        "llm_check": {
+                            "passed": null,
+                            "relevant": null,
+                            "sufficient": null,
+                            "status": null
+                        }
+                    },
+                    "pii_filtering": {
+                        "total_documents": null,
+                        "total_pii_detected": null
+                    }
+                },
+                "output_guardrails": {
+                    "passed": null,
+                    "status": null,
+                    "stage": null,
+                    "reason": null,
+                    "warning": null,
+                    "hallucination": null,
+                    "toxicity": null
+                },
+                "usage": {
+                    "input_tokens": 1231,
+                    "output_tokens": 350,
+                    "total_tokens": 1581
+                }
+            },
+            "pipeline_status": "BLOCKED",
+            "status": "guardrail_blocked",
+            "reason": "Groq security check failed: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01k0epq2vhe5ja70wgp0sdqr8b` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', 'type': 'requests', 'code': 'rate_limit_exceeded'}}"
+        }
+    ]
+}

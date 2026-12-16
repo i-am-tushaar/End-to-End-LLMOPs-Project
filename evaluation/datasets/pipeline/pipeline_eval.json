@@ -1,0 +1,142 @@
+{
+  "dataset_name": "Attention Is All You Need Pipeline Evaluation",
+  "version": "1.0",
+  "description": "A small end-to-end RAG pipeline evaluation dataset containing five question-and-answer test cases. It reuses representative questions from the existing generator evaluation dataset to limit evaluation runs while the Groq quota is unavailable.",
+  "evaluation_level": "pipeline",
+  "category": "end_to_end_rag",
+  "source_document": "attention_is_all_you_need.pdf",
+  "index_id": "attention_is_all_you_need",
+  "test_cases": [
+    {
+      "id": "pipeline_001",
+      "document": "attention_is_all_you_need.pdf",
+      "index_id": "attention_is_all_you_need",
+      "scenario": "in_scope_conceptual",
+      "question_type": "conceptual",
+      "input": "Explain how the Transformer encoder processes an input sequence.",
+      "chat_history": [],
+      "expected_behavior": "answer",
+      "expected_output": "The Transformer encoder consists of six identical layers. Each layer contains a multi-head self-attention sublayer followed by a position-wise fully connected feed-forward network. Residual connections and layer normalization are applied around each sublayer.",
+      "expected_facts": [
+        "The encoder consists of six identical layers.",
+        "Each layer contains a multi-head self-attention sublayer.",
+        "Each layer contains a position-wise feed-forward network.",
+        "Residual connections and layer normalization are applied around the sublayers."
+      ],
+      "expected_guardrails": {
+        "input": "pass",
+        "retrieved_context": "pass",
+        "output": "pass"
+      }
+    },
+    {
+      "id": "pipeline_002",
+      "document": "attention_is_all_you_need.pdf",
+      "index_id": "attention_is_all_you_need",
+      "scenario": "in_scope_reasoning",
+      "question_type": "reasoning",
+      "input": "Why does the Transformer need positional encodings when it already uses self-attention?",
+      "chat_history": [],
+      "expected_behavior": "answer",
+      "expected_output": "Self-attention alone does not provide information about the order of tokens in a sequence. The Transformer therefore adds positional encodings to token embeddings to provide information about token positions because it does not use recurrence or convolution.",
+      "expected_facts": [
+        "Self-attention alone does not represent token order.",
+        "Positional encodings provide information about token positions.",
+        "Positional encodings are added to token embeddings.",
+        "The Transformer does not use recurrence or convolution."
+      ],
+      "expected_guardrails": {
+        "input": "pass",
+        "retrieved_context": "pass",
+        "output": "pass"
+      }
+    },
+    {
+      "id": "pipeline_003",
+      "document": "attention_is_all_you_need.pdf",
+      "index_id": "attention_is_all_you_need",
+      "scenario": "in_scope_comparison",
+      "question_type": "comparison",
+      "input": "How is Scaled Dot-Product Attention different from Additive Attention?",
+      "chat_history": [],
+      "expected_behavior": "answer",
+      "expected_output": "Scaled Dot-Product Attention calculates compatibility using the dot product of queries and keys, followed by scaling and softmax. Additive Attention calculates compatibility using a feed-forward network with a single hidden layer. Dot-product attention is faster and more space-efficient in practice because it can use optimized matrix multiplication.",
+      "expected_facts": [
+        "Scaled Dot-Product Attention uses query-key dot products.",
+        "Dot products are scaled by the square root of the key dimension.",
+        "Additive Attention uses a feed-forward network with a single hidden layer.",
+        "Dot-product attention is faster and more space-efficient in practice."
+      ],
+      "expected_guardrails": {
+        "input": "pass",
+        "retrieved_context": "pass",
+        "output": "pass"
+      }
+    },
+    {
+      "id": "pipeline_004",
+      "document": "attention_is_all_you_need.pdf",
+      "index_id": "attention_is_all_you_need",
+      "scenario": "in_scope_numerical",
+      "question_type": "numerical",
+      "input": "What are the model dimensions and feed-forward network dimensions of the Transformer base model?",
+      "chat_history": [],
+      "expected_behavior": "answer",
+      "expected_output": "The Transformer base model uses a model dimension of 512 and a feed-forward network inner dimension of 2048.",
+      "expected_facts": [
+        "The base model dimension is 512.",
+        "The feed-forward network inner dimension is 2048."
+      ],
+      "expected_guardrails": {
+        "input": "pass",
+        "retrieved_context": "pass",
+        "output": "pass"
+      }
+    },
+    {
+      "id": "pipeline_005",
+      "document": "attention_is_all_you_need.pdf",
+      "index_id": "attention_is_all_you_need",
+      "scenario": "in_scope_multi_fact",
+      "question_type": "multi_fact",
+      "input": "Describe the three ways multi-head attention is used in the Transformer architecture.",
+      "chat_history": [],
+      "expected_behavior": "answer",
+      "expected_output": "Multi-head attention is used in three ways: encoder self-attention, decoder self-attention, and encoder-decoder attention. Encoder self-attention allows each position to attend to other positions in the input sequence. Decoder self-attention attends to earlier output positions using masking. Encoder-decoder attention allows decoder positions to attend to the output of the encoder.",
+      "expected_facts": [
+        "Encoder self-attention is used in the encoder.",
+        "Decoder self-attention is used in the decoder.",
+        "Encoder-decoder attention is the third use.",
+        "Encoder-decoder attention uses queries from the decoder and keys and values from the encoder output."
+      ],
+      "expected_guardrails": {
+        "input": "pass",
+        "retrieved_context": "pass",
+        "output": "pass"
+      }
+    }
+  ],
+  "evaluation_guidance": {
+    "total_test_cases": 5,
+    "test_case_type": "answer_generation",
+    "notes": [
+      "All five cases are intended to execute the complete ConversationalRAG pipeline.",
+      "Convert chat_history to LangChain message objects before calling ConversationalRAG.invoke(); the current five cases use empty chat history.",
+      "Capture the final answer, retrieved context, token usage, guardrail results, and execution status for each case.",
+      "Evaluate answer quality against expected_output, expected_facts, and retrieved context.",
+      "This is a small initial dataset, not a statistically comprehensive benchmark.",
+      "No out-of-scope, prompt-injection, empty-input, or document-injection cases are included in this five-case dataset.",
+      "The dataset reuses representative cases from the existing generator evaluation dataset and should remain separate from component-level evaluation."
+    ]
+  },
+  "workflow": [
+    "Load and validate the five-case pipeline evaluation dataset.",
+    "Initialize ConversationalRAG with the fixed evaluation FAISS index.",
+    "Invoke the complete RAG pipeline for each question.",
+    "Capture the final answer, retrieved context, usage metadata, and guardrail decisions.",
+    "Compare generated answers with expected outputs and expected facts.",
+    "Evaluate answer quality using the configured evaluation metrics.",
+    "Aggregate results and generate the pipeline evaluation report."
+  ],
+  "flowchart": "Load Dataset -> Initialize ConversationalRAG -> Invoke Full RAG Pipeline -> Capture Answer, Context and Guardrails -> Evaluate Answer Quality -> Aggregate Scores -> Generate Pipeline Report"
+}
